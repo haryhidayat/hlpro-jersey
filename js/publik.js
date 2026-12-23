@@ -3,28 +3,18 @@
 // ============================================
 const Publik = { file: null, nonce: null };
 
-const jerseySvg = `<svg class="jersey" viewBox="0 0 400 440" role="img" aria-label="Ilustrasi jersey hitam dengan motif segitiga HLPRO"><defs>
-<clipPath id="jk"><path d="M142 34c18 26 98 26 116 0l44 17c31 12 50 32 61 60l30 82-62 24-19-46v240c-52 16-172 16-224 0V171l-19 46-62-24 30-82c11-28 30-48 61-60Z"/></clipPath>
-<linearGradient id="jg" x1="0" x2="1"><stop stop-color="#000" stop-opacity=".55"/><stop offset=".22" stop-color="#fff" stop-opacity=".07"/><stop offset=".5" stop-color="#fff" stop-opacity=".12"/><stop offset=".8" stop-color="#fff" stop-opacity=".02"/><stop offset="1" stop-color="#000" stop-opacity=".6"/></linearGradient>
-<linearGradient id="jm" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#E5181F"/><stop offset="1" stop-color="#7d0a0f"/></linearGradient></defs>
-<g clip-path="url(#jk)"><path fill="#17171a" d="M0 0h400v440H0z"/>
-<g fill="url(#jm)"><path d="M60 440 200 198l140 242h-52L200 288l-88 152Z"/><path d="M148 440l52-90 52 90h-34l-18-31-18 31Z"/><path d="M-10 172 84 206l-8 22-94-34ZM410 172l-94 34 8 22 94-34Z"/></g>
-<g fill="#fff" opacity=".05"><path d="M60 0h30l160 440h-30ZM130 0h12l160 440h-12Z"/></g>
-<path fill="none" stroke="#000" stroke-opacity=".5" stroke-width="3" d="M88 171c2-40 6-74 18-120M312 171c-2-40-6-74-18-120"/>
-<path fill="url(#jg)" d="M0 0h400v440H0z"/></g>
-<path d="M142 34c18 26 98 26 116 0" transform="translate(0 4)" fill="none" stroke="#E5181F" stroke-width="11"/>
-<g transform="translate(226 96) scale(.062)" style="--logo2:#fff" fill="#fff">${LOGO_MARK.replace(/<svg[^>]*>|<\/svg>/g, '')}</g></svg>`;
+// Hiasan latar: lengkung lembut, garis putus-putus, dan bulatan
+const hiasHero = `<svg class="hero-hias" viewBox="0 0 1200 460" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="#fff"><path opacity=".09" d="M0 0h690c-60 60-150 20-230 62S330 150 250 176 120 96 96 50 30 20 0 30Z"/><path opacity=".08" d="M0 170c70 10 60 80 104 122s10 120-50 140-54 20-54 20Z"/><path opacity=".1" d="M1200 60c-70-20-130 30-126 90s80 70 72 130-40 90 0 130 54 20 54 20Z"/><circle opacity=".16" cx="250" cy="215" r="34"/><circle opacity=".13" cx="222" cy="300" r="15"/><circle opacity=".13" cx="905" cy="92" r="24"/><circle opacity=".16" cx="985" cy="205" r="19"/></g><g fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.4" stroke-dasharray="7 7"><path d="M130 0c60 40 60 128 150 126s110-78 210-66 150 30 250-60"/><path d="M0 190c90 26 120 70 88 140S30 400 0 408"/><path d="M1200 40c-80 0-40 60-52 110s-70 60-60 130 70 90 112 84"/></g></svg>`;
 
 async function halamanPublik() {
   document.title = 'HLPRO JERSEY - Pesan Jersey Tim';
   Object.assign(Publik, { file: null, nonce: idBaru() + idBaru() });
-  tampilkan($('#app'), h`<div class="publik">${kepala(h`<a class="tombol gelap" href="#pesan" data-a="mulaiPesan">Pesan jersey</a>`)}
-  <main id="utama"><section class="hero"><div class="hero-isi"><h1>Jersey tim, dari desain sampai jadi</h1><p>Isi data tim lalu kirim. HLPRO menghubungi Anda lewat WhatsApp untuk membahas desain dan harga.</p><button class="tombol gelap besar" data-a="mulaiPesan">Mulai pesan ${ikon('kanan')}</button></div>
-    <div class="hero-jersey">${mentah(LOGO_MARK)}${mentah(jerseySvg)}</div></section>
-  <div class="pesan" id="pesan"><form class="kartu" data-f="pesan" novalidate><h2>Data tim</h2>${isianTim({}, true)}
+  tampilkan($('#app'), h`<div class="publik">${kepala(h``)}
+  <main id="utama"><section class="hero">${mentah(hiasHero)}<div class="hero-isi"><h1>Jersey tim, dari desain sampai jadi</h1><p>Isi data tim lalu kirim. HLPRO menghubungi Anda lewat WhatsApp untuk membahas desain dan harga.</p><button class="tombol gelap besar" data-a="mulaiPesan">Mulai pesan ${ikon('kanan')}</button></div></section>
+  <section class="alur" aria-label="Alur pemesanan"><ol>${[['unggah', 'Kirim data tim', 'Desain dan harga dibahas lewat WhatsApp.'], ['nota', 'Isi daftar pemain', 'Nama, nomor, dan ukuran lewat link khusus tim.'], ['kunci', 'Data dikunci', 'Cek ejaan dan ukuran sebelum dicetak.'], ['tas', 'Jersey diambil', 'Perkembangannya terlihat di link tim.']].map(([i, a, b]) => h`<li>${ikon(i)}<b>${a}</b><span>${b}</span></li>`)}</ol></section>
+  <div class="pesan" id="pesan"><div class="pesan-judul"><h2>Data tim</h2><p>Cukup isi yang Anda tahu dulu.</p></div><form class="kartu" data-f="pesan" novalidate>${isianTim({}, true)}
       <label class="unggah" id="unggah"><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" data-c="fileDesain"><span class="unggah-ikon">${ikon('unggah')}</span><span><b>Punya contoh desain? Unggah di sini</b><small id="namaFile">Opsional. JPG, PNG, atau PDF, maksimal 5 MB</small></span></label>
-      <input class="jebakan" name="situs" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="tombol besar">Kirim pesanan</button></form>
-    <section class="alur"><h2>Setelah pesanan terkirim</h2><ol>${[['HLPRO menghubungi Anda', 'Desain dan harga dibahas lewat WhatsApp.'], ['Anda mengisi daftar pemain', 'Nama, nomor punggung, dan ukuran diisi lewat link khusus tim.'], ['Data dikunci lalu dicetak', 'Pastikan ejaan nama dan ukuran sudah benar sebelum dikunci.'], ['Jersey siap diambil', 'Perkembangan pesanan terlihat di link tim Anda.']].map(([a, b]) => h`<li><b>${a}</b><span>${b}</span></li>`)}</ol></section></div></main>
+      <input class="jebakan" name="situs" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="tombol besar">Kirim pesanan</button></form></div></main>
   <footer class="kaki"><span>HLPRO JERSEY</span><a href="#/admin">Masuk admin</a></footer></div>`);
 }
 const isianTim = (p, wajib) => h`
