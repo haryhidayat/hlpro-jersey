@@ -28,6 +28,7 @@ const tutupMenuBlok = () => $('.menu-blok')?.remove();
 document.addEventListener('pointerdown', e => {
   if (e.target.closest('.menu-blok')) return;
   tutupMenuBlok();
+  if (e.target.closest('[data-urut]')) return;
   if (e.pointerType !== 'mouse' || e.button !== 0) return;
   const s = selBlok(e.target);
   if (!s) return Blok.lepas();

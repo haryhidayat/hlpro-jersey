@@ -7,7 +7,7 @@ const jejakStatus = s => h`<ol class="jejak" aria-label="Status pesanan">${TAHAP
 const kerangka = () => h`<div class="publik">${kepala()}<main id="utama" class="muat"><div class="rangka r1"></div><div class="rangka r2"></div></main></div>`;
 
 async function halamanTim(jenis, t) {
-  Object.assign(Tim, { t, jenis, d: null, grid: null });
+  Object.assign(Tim, { t, jenis, d: null, grid: null, urut: null });
   document.title = 'HLPRO JERSEY - ' + (jenis === 'pj' ? 'Daftar pemain' : 'Data cetak');
   tampilkan($('#app'), kerangka());
   try { const r = await Api.panggil(jenis + '.ambil', { t }); if (Tim.t !== t) return; Tim.d = r.data; } catch (e) {
@@ -43,7 +43,7 @@ function gambarPJ() {
   tampilkan($('#app'), h`<div class="publik">${kepala()}<main id="utama" class="tim">${kepalaTim(d, jejakStatus(d.status))}
     <section class="kartu bidang"><div class="bidang-kepala"><div><h2>Daftar pemain</h2>${d.terkunci ? h`<p class="lencana hitam">${ikon('kunci')} Dikunci HLPRO</p>` : h`<button type="button" class="simpan" id="simpan" data-a="simpanPJ" aria-live="polite"></button>`}</div>
       <div class="alat"><button class="tombol sekunder" data-a="chartPJ">${ikon('penggaris')} Panduan ukuran</button>${d.terkunci ? '' : h`<button class="tombol sekunder" data-a="tempelPJ">${ikon('tempel')} Tempel data</button>`}<button class="tombol sekunder" data-a="salinPJ">${ikon('salin')} Salin</button></div></div>
-      ${d.terkunci ? h`<p class="catatan">Data sudah masuk tahap cetak, jadi tidak bisa diubah. Anda masih bisa menyalinnya.</p>${tabelBaca(d.pemain, true)}` : h`<p class="catatan">Isi seperti di spreadsheet, atau tempel dari Excel dan Google Sheets. Perubahan tersimpan otomatis.</p><div id="grid"></div>`}</section>
+      ${d.terkunci ? h`<p class="catatan">Data sudah masuk tahap cetak, jadi tidak bisa diubah. Anda masih bisa menyalinnya.</p><div id="tabelTim">${tabelTim()}</div>` : h`<p class="catatan">Isi seperti di spreadsheet, atau tempel dari Excel dan Google Sheets. Perubahan tersimpan otomatis.</p><div id="grid"></div>`}</section>
     <section class="kartu bidang" id="statPJ"></section></main></div>`);
   segarStatPJ();
   if (d.terkunci) return;
@@ -67,18 +67,26 @@ async function atasiKonflik(revisi, pemain, pemegang, grid) {
   if (muat) { p.kotor = false; grid.pasang(pemain); p.status('tersimpan'); } else p.jalan();
 }
 function segarStatPJ() { const p = Tim.grid ? Tim.grid.data() : Tim.d.pemain; tampilkan($('#statPJ'), h`<h2>Ringkasan ukuran</h2>${tampilStatistik(statistik(p, Tim.d.chart))}`); }
+/** Tabel yang hanya bisa dibaca: urutannya milik layar ini saja, dan ikut dipakai saat menyalin atau mengunduh. */
+const pemainTampil = () => Tim.urut ? urutPemain(Tim.d.pemain, Tim.urut.k, Tim.urut.turun, Tim.d.chart || Tim.d.urutan_ukuran) : Tim.d.pemain;
+const tabelTim = () => Tim.d.chart ? tabelBaca(pemainTampil(), true, '', Tim.urut) : tabelBaca(pemainTampil(), false, 'excelSublim', Tim.urut);
+document.addEventListener('click', e => { // klik pertama menaik, kedua menurun, ketiga kembali ke urutan awal
+  const b = e.target.closest('#tabelTim [data-urut]'); if (!b) return;
+  const k = b.dataset.urut, u = Tim.urut, geser = $('#tabelTim .grid-bungkus').scrollLeft; Tim.urut = u?.k !== k ? { k, turun: false } : u.turun ? null : { k, turun: true };
+  Blok.lepas(); tampilkan($('#tabelTim'), tabelTim()); $('#tabelTim .grid-bungkus').scrollLeft = geser;
+});
 AKSI.simpanPJ = () => penyimpanAktif?.jalan();
 AKSI.chartPJ = () => dialogChart(Tim.d.chart, Tim.d.toleransi);
 AKSI.tempelPJ = () => Tim.grid.dialogTempel();
-AKSI.salinPJ = () => salinTabel([JUDUL_SALIN, ...barisSalin(Tim.grid ? Tim.grid.data() : Tim.d.pemain)]);
+AKSI.salinPJ = () => salinTabel([JUDUL_SALIN, ...barisSalin(Tim.grid ? Tim.grid.data() : pemainTampil())]);
 
 function gambarSublim() {
   const d = Tim.d, s = statistik(d.pemain, d.urutan_ukuran);
   tampilkan($('#app'), h`<div class="publik">${kepala()}<main id="utama" class="tim">${kepalaTim(d, d.terkunci ? h`<p class="lencana hijau">${ikon('cek')} Data final, siap cetak</p>` : h`<p class="lencana kuning">${ikon('awas')} Data belum final</p>`)}
     <section class="kartu bidang"><div class="bidang-kepala"><h2>Jumlah per ukuran</h2><div class="alat"><button class="tombol sekunder" data-a="salinStat">${ikon('salin')} Salin statistik</button></div></div>${tampilStatistik(s)}</section>
     <section class="kartu bidang"><div class="bidang-kepala"><h2>Daftar pemain</h2><div class="alat"><button class="tombol" data-a="salinSublim">${ikon('salin')} Salin data</button><button class="tombol sekunder" data-a="salinSublim" data-judul="1">Salin + judul kolom</button><button class="tombol sekunder" data-a="excelSublim">${ikon('unduh')} Download Excel</button></div></div>
-      ${d.terkunci ? '' : h`<p class="catatan awas">${ikon('awas')} Daftar masih bisa berubah. Tunggu sampai data final sebelum mencetak.</p>`}${d.pemain.length ? h`<p class="kecil petunjuk-blok">Blok sel dengan mouse seperti di spreadsheet, lalu klik kanan dan pilih Salin, atau tekan Ctrl+C. Klik judul kolom untuk memilih satu kolom.</p>` : ''}${tabelBaca(d.pemain, false, 'excelSublim')}</section></main></div>`);
+      ${d.terkunci ? '' : h`<p class="catatan awas">${ikon('awas')} Daftar masih bisa berubah. Tunggu sampai data final sebelum mencetak.</p>`}${d.pemain.length ? h`<p class="kecil petunjuk-blok">Blok sel dengan mouse seperti di spreadsheet, lalu klik kanan dan pilih Salin, atau tekan Ctrl+C. Klik judul kolom untuk memilih satu kolom, atau panah di sebelahnya untuk mengurutkan.</p>` : ''}<div id="tabelTim">${tabelTim()}</div></section></main></div>`);
 }
-AKSI.excelSublim = () => unduhPemain(Tim.d, Tim.d.pemain, Tim.d.urutan_ukuran);
+AKSI.excelSublim = () => unduhPemain(Tim.d, pemainTampil(), Tim.d.urutan_ukuran);
 AKSI.salinStat = () => salinTabel(barisStatistik(statistik(Tim.d.pemain, Tim.d.urutan_ukuran)), 'Statistik tersalin.');
-AKSI.salinSublim = b => Tim.d.pemain.length ? salinTabel([...(b.dataset.judul ? [JUDUL_SALIN] : []), ...barisSalin(Tim.d.pemain)]) : toast('Belum ada pemain untuk disalin.', 'galat');
+AKSI.salinSublim = b => Tim.d.pemain.length ? salinTabel([...(b.dataset.judul ? [JUDUL_SALIN] : []), ...barisSalin(pemainTampil())]) : toast('Belum ada pemain untuk disalin.', 'galat');

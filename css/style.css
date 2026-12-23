@@ -352,3 +352,7 @@ button.kartu-desain:hover img { scale: 1.04; }
 body:has(.palang-bayar:not([hidden])) #toast { bottom: 96px; }
 @media (max-width: 959px) { body:has(.palang-bayar:not([hidden])) #toast { bottom: calc(210px + env(safe-area-inset-bottom)); } }
 .menu-singkat { display: none; } @media (max-width: 959px) { .menu-penuh { display: none; } .menu-singkat { display: inline; } }
+
+/* ---------- urutkan ---------- */
+.urut { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 4px; border: 0; border-radius: 7px; background: none; color: #A39797; vertical-align: middle; cursor: pointer; } .urut .ikon { width: 15px; height: 15px; } .urut:hover { background: #E8DDDD; color: var(--teks); } .urut.aktif { background: var(--merah-lembut); color: var(--merah-tua); } .grid .k-nomor_punggung { width: 158px; }
+@media (pointer: coarse) { .urut { width: 34px; height: 34px; margin-block: -8px; } }

@@ -298,6 +298,8 @@ Urutan kolom tetap:
 
 - Menu Pembayaran hanya berisi ceklis siapa yang sudah bayar, tanpa angka uang. Beberapa orang bisa dicentang dulu, lalu disimpan sekaligus. Uangnya dihitung otomatis dari harga jual dan tercatat di Keuangan.
 
+- Daftar pemain bisa diurutkan lewat panah di judul kolom. Di tabel yang bisa diisi urutannya tersimpan; di link sublim dan data terkunci hanya mengubah tampilan, salinan, dan Excel di layar itu.
+
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.

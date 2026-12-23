@@ -13,6 +13,15 @@ const WARNA = { k: ['Kuning', 'FFF176'], h: ['Hijau', 'B7EBA6'], b: ['Biru', 'A9
 const warnaSel = (x, j) => WARNA[x.warna?.[j]] ? x.warna[j] : '';
 const barisSalin = pemain => pemain.map((x, i) => Object.assign([i + 1, x.nama_pemesan, x.nama_punggung, x.nomor_punggung, labelUkuran(x), x.setelan ? 'Setelan' : 'Atasan saja', x.keterangan], { warna: ['', ...KOLOM.map((_, j) => warnaSel(x, j))] }));
 
+/** Urutkan pemain menurut satu kolom. Yang kosong selalu di bawah, dan yang nilainya sama tetap pada urutan semula. */
+function urutPemain(pemain, k, turun, chart) {
+  const ukur = x => { const i = chart.findIndex(c => c.kelompok === x.kelompok && normUkuran(c.ukuran) === normUkuran(x.ukuran)); return i < 0 ? '' : (x.kelompok === 'ANAK' ? 1e4 : 0) + i; };
+  const nilai = x => k === 'ukuran' ? ukur(x) : k === 'setelan' ? +!x.setelan : k === 'lunas' ? +!!x.lunas : String(x[k] ?? '').trim();
+  const banding = (a, b) => typeof a === 'number' ? a - b : a.localeCompare(b, 'id', { numeric: true, sensitivity: 'base' });
+  return pemain.map(x => [x, nilai(x)]).sort(([, a], [, b]) => a === '' || b === '' ? (a === '') - (b === '') : banding(a, b) * (turun ? -1 : 1)).map(x => x[0]);
+}
+const judulUrut = (k, label, urut) => { const ini = urut?.k === k; return h`${label}<button type="button" class="urut ${ini ? 'aktif' : ''}" data-urut="${k}" tabindex="-1" title="Urutkan ${label}" aria-label="Urutkan ${label}${ini ? (urut.turun ? ', sekarang menurun' : ', sekarang menaik') : ''}">${ikon(ini ? (urut.turun ? 'bawah' : 'atas') : 'urut')}</button>`; };
+
 /** Baca teks ukuran seperti "Anak M", "XXL dewasa", atau "L". */
 function bacaUkuran(teks, chart, anggap) {
   const t = String(teks || '').trim();
@@ -66,6 +75,7 @@ class Grid {
       const b = e.target.closest('[data-hapus]'), t = e.target.closest('[data-tugas]');
       if (b) this.hapus(+b.closest('tr').dataset.i);
       if (e.target.closest('[data-tambah]')) this.tambah(5);
+      const u = e.target.closest('[data-urut]'); if (u) this.urutkan(u.dataset.urut);
       if (t) this[t.dataset.tugas]();
       const w = e.target.closest('[data-warna]'), no = this.tipe === 'touch' && e.target.closest('tbody th');
       if (w && this.adaPilihan()) { const r = w.getBoundingClientRect(); this.bukaMenu(h`${this.pilihanWarna()}`, r.left, r.bottom + 6); }
@@ -95,7 +105,7 @@ class Grid {
   }
   gambar() {
     const lama = $('.grid-bungkus', this.el), atas = lama?.scrollTop, kiri = lama?.scrollLeft;
-    tampilkan(this.el, h`<div class="grid-alat"><button type="button" class="tombol-ikon" data-tugas="urungkan" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${ikon('urung')}</button><button type="button" class="tombol-ikon" data-tugas="ulangi" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">${ikon('ulang')}</button><button type="button" data-tugas="isiBawah" title="Ctrl+D">${ikon('bawah')} Isi ke bawah</button><button type="button" data-tugas="duplikat">${ikon('salin')} Duplikat baris</button>${this.bisaWarna === undefined ? '' : h`<button type="button" data-warna aria-haspopup="menu">${ikon('warna')} Warna</button>`}<small>Klik kanan untuk pilihan lain</small></div><div class="grid-bungkus"><table class="grid"><thead><tr><th scope="col">No</th>${KOLOM.map(k => h`<th scope="col" class="k-${k[0]}">${k[1]}</th>`)}${this.tampilLunas ? h`<th scope="col">Status</th>` : ''}<th aria-label="Hapus"></th></tr></thead>
+    tampilkan(this.el, h`<div class="grid-alat"><button type="button" class="tombol-ikon" data-tugas="urungkan" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${ikon('urung')}</button><button type="button" class="tombol-ikon" data-tugas="ulangi" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">${ikon('ulang')}</button><button type="button" data-tugas="isiBawah" title="Ctrl+D">${ikon('bawah')} Isi ke bawah</button><button type="button" data-tugas="duplikat">${ikon('salin')} Duplikat baris</button>${this.bisaWarna === undefined ? '' : h`<button type="button" data-warna aria-haspopup="menu">${ikon('warna')} Warna</button>`}<small>Klik kanan untuk pilihan lain</small></div><div class="grid-bungkus"><table class="grid"><thead><tr><th scope="col">No</th>${KOLOM.map(k => h`<th scope="col" class="k-${k[0]}">${judulUrut(k[0], k[1], this.urut)}</th>`)}${this.tampilLunas ? h`<th scope="col">${judulUrut('lunas', 'Status', this.urut)}</th>` : ''}<th aria-label="Hapus"></th></tr></thead>
       <tbody>${this.baris.map((x, i) => this.gambarBaris(x, i))}</tbody></table></div><button type="button" class="grid-tambah" data-tambah>${ikon('tambah')} Tambah 5 baris</button>`);
     if (lama) Object.assign($('.grid-bungkus', this.el), { scrollTop: atas, scrollLeft: kiri });
     this.alat(); this.tandai();
@@ -110,6 +120,7 @@ class Grid {
     // Satu kali mengetik di satu sel dihitung satu langkah urungkan
     if (e.target.tagName === 'SELECT' || this.kunciKetik !== kunci) this.catat();
     this.kunciKetik = e.target.tagName === 'SELECT' ? null : kunci;
+    this.urut = null; $('.urut.aktif', this.el)?.classList.remove('aktif');
     if (this.kunciKetik && this.mode === 'pilih') { this.setMode('ketik'); this.b = this.a; this.tandai(); }
     if (k === 'ukuran') { if (!e.target.value) { x.kelompok = ''; x.ukuran = ''; } else [x.kelompok, x.ukuran] = e.target.value.split('|'); x.periksa = false; tampilkan(e.target, this.opsiUkuran(x)); }
     else x[k] = k === 'setelan' ? !!e.target.value : e.target.value;
@@ -133,7 +144,7 @@ class Grid {
   tolakLunas() { toast('Pemain yang sudah lunas tidak bisa dihapus.', 'galat'); return false; }
   /** Semua perubahan banyak sel lewat sini: sekali jalan, sekali urungkan. */
   ubah(fn) {
-    const lama = this.salinan(); fn();
+    const lama = this.salinan(); this.urut = null; fn();
     if (this.lunasHilang(lama, this.baris)) { this.baris = lama; this.selesai(); return this.tolakLunas(); }
     this.kunciKetik = null; this.catat(lama); this.selesai(); this.berubah(); return true;
   }
@@ -147,7 +158,7 @@ class Grid {
     if (this.lunasHilang(kini, tuju)) { dari.push(tuju); return this.tolakLunas(); }
     const lunas = new Map(kini.map(x => [x.id, x.lunas]));
     ke.push(kini); this.baris = tuju.map(x => lunas.has(x.id) ? { ...x, lunas: lunas.get(x.id) } : x);
-    this.kunciKetik = null; this.selesai(); this.berubah();
+    this.kunciKetik = this.urut = null; this.selesai(); this.berubah();
   }
   urungkan() { this.mundur(this.lalu, this.nanti); }
   ulangi() { this.mundur(this.nanti, this.lalu); }
@@ -188,7 +199,7 @@ class Grid {
   saatTekan(e) {
     if (this.tipe !== 'touch' && e.button === 2 && e.target.closest('tbody')) return e.preventDefault(); // klik kanan tidak mengubah blok; menunya diurus saatMenu
     if (this.tipe === 'touch' || e.button) return;
-    if (e.target.closest('.grid-alat')) return e.preventDefault(); // pilihan sel tidak hilang saat tombol ditekan
+    if (e.target.closest('.grid-alat, [data-urut]')) return e.preventDefault(); // pilihan sel tidak hilang saat tombol ditekan
     const s = e.target.closest('td, th'); if (!s) return;
     const akhir = K.length - 1, i = +s.parentNode.dataset.i, j = s.cellIndex - 1; let jenis = 'sel';
     if (e.target.closest('.pegangan')) jenis = 'isi';
@@ -288,6 +299,12 @@ class Grid {
     this.ubah(() => this.tiapSel((i, j) => this.setWarna(this.baris[i], j, w)));
   }
   pilihanWarna() { return h`<div class="warna-pilih" role="group" aria-label="Warna sel">${Object.entries(WARNA).map(([k, [n, w]]) => h`<button type="button" data-w-isi="${k}" title="${n}" aria-label="${n}" style="background:#${w}"></button>`)}<button type="button" data-w-isi="" title="Tanpa warna" aria-label="Tanpa warna">${ikon('silang')}</button></div>`; }
+  /** Barisnya benar-benar dipindah dan ikut tersimpan, jadi PJ dan sublim melihat urutan yang sama. */
+  urutkan(k) {
+    if (!this.baris.some(terisi)) return toast('Belum ada pemain untuk diurutkan.', 'galat');
+    const turun = this.urut?.k === k && !this.urut.turun;
+    this.ubah(() => { const kosong = this.baris.filter(x => !terisi(x)); this.baris = urutPemain(this.baris.filter(terisi), k, turun, this.chart).concat(kosong); this.urut = { k, turun }; if (K.includes(k)) this.a = this.b = [0, K.indexOf(k)]; });
+  }
   duplikat() {
     if (!this.adaPilihan()) return;
     const { r1, r2 } = this.rentang(), baru = this.baris.slice(r1, r2 + 1).map(x => ({ ...x, id: idBaru(), lunas: false }));
@@ -393,7 +410,7 @@ class Grid {
 const lencanaLunas = l => h`<span class="lencana ${l ? 'hijau' : 'kuning'}">${l ? 'Lunas' : 'Belum'}</span>`;
 
 /** Tabel biasa (tidak bisa diubah) yang bisa diblok lalu disalin. */
-const tabelBaca = (pemain, lunas = false, excel = '') => pemain.length ? h`<div class="grid-bungkus"><table class="grid baca" data-blok="${excel}" tabindex="0" aria-label="Daftar pemain"><thead><tr>${JUDUL_SALIN.map(j => h`<th scope="col">${j}</th>`)}${lunas ? h`<th scope="col">Status</th>` : ''}</tr></thead>
+const tabelBaca = (pemain, lunas = false, excel = '', urut = null) => pemain.length ? h`<div class="grid-bungkus"><table class="grid baca" data-blok="${excel}" tabindex="0" aria-label="Daftar pemain"><thead><tr>${JUDUL_SALIN.map((j, i) => h`<th scope="col">${i ? judulUrut(KOLOM[i - 1][0], j, urut) : j}</th>`)}${lunas ? h`<th scope="col">${judulUrut('lunas', 'Status', urut)}</th>` : ''}</tr></thead>
   <tbody>${barisSalin(pemain).map((r, i) => h`<tr>${r.map((c, j) => h`<td data-w="${r.warna[j]}">${c}</td>`)}${lunas ? h`<td>${lencanaLunas(pemain[i].lunas)}</td>` : ''}</tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pemain di daftar ini.</p>`;
 
 // ============================================
