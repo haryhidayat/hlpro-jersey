@@ -18,7 +18,6 @@ const angka = s => Number(String(s ?? '').replace(/[^\d]/g, '')) || 0;
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const tglIndo = s => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? `${+m[3]} ${BULAN[m[2] - 1]} ${m[1]}` : '-'; };
 const hariIni = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const selisihHari = s => Math.round((new Date(s + 'T00:00:00') - new Date(hariIni() + 'T00:00:00')) / 864e5);
 const idBaru = () => { const a = crypto.getRandomValues(new Uint8Array(8)); return [...a].map(b => b.toString(16).padStart(2, '0')).join(''); };
 
 const IKON = {

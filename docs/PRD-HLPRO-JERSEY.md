@@ -4,7 +4,7 @@ Sistem web pengelolaan pemesanan jersey berbasis Google Apps Script.
 
 | | |
 |---|---|
-| Versi | 1.1 |
+| Versi | 1.2 |
 | Status | Disetujui, sudah dibangun |
 | Platform | Tampilan di GitHub Pages; server di Google Apps Script, Sheets, Drive, Gmail |
 | Aset | `docs/referensi/` (logo, referensi UI, size chart vendor) |
@@ -66,7 +66,8 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | Status lunas/belum per pemain | ✅ ubah | ❌ | 👁 lihat saja | ❌ |
 | Angka pembayaran dan harga jual | ✅ | ❌ | ❌ | ❌ |
 | Harga modal, tagihan vendor, keuntungan | ✅ | ❌ | ❌ | ❌ |
-| Gambar desain dan tanggal dipakai | ✅ | ✅ saat mengisi | ✅ | ✅ |
+| Gambar desain | ✅ | ✅ saat mengisi | ✅ | ✅ |
+| Tanggal pengerjaan vendor dan nilai hasil | ✅ | ❌ | ❌ | ❌ |
 | Nama dan nomor WA PJ | ✅ | ✅ saat mengisi | ✅ | ❌ |
 | Size chart | ✅ | ❌ | ✅ | ❌ |
 
@@ -82,7 +83,8 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 |---|---|
 | `id`, `kode` | ID internal dan kode tampil, misalnya `HL-2026-001` |
 | `nama_tim`, `pj_nama`, `pj_wa` | Identitas tim |
-| `tgl_dipakai`, `perkiraan_jumlah`, `catatan` | Kebutuhan pesanan |
+| `perkiraan_jumlah`, `catatan` | Kebutuhan pesanan (`tgl_dipakai` tidak dipakai lagi) |
+| `tgl_masuk_vendor`, `tgl_selesai_vendor`, `nilai_vendor` | Pelacakan pengerjaan vendor |
 | `desain_sumber` | `KATALOG` atau `UPLOAD` |
 | `katalog_id`, `desain_file_id` | Desain terpilih atau berkas unggahan |
 | `vendor_id`, `size_chart_id` | Diisi admin saat menyetujui |
@@ -175,8 +177,8 @@ Hanya gambar katalog yang boleh dibagikan lewat link. Desain pemesan dikirim mel
 ### F1. Halaman Pemesanan
 *Sebagai pemesan, saya ingin memilih desain dan mengirim data tim supaya pesanan diproses.*
 
-- Katalog desain HLPRO tampil **lebih dulu**. Pilihan "Tidak ada yang cocok, unggah desain sendiri" ada di bawahnya.
-- Isian wajib: desain, nama tim, nama PJ, nomor WA, tanggal dipakai. Opsional: perkiraan jumlah dan catatan.
+- Katalog tidak ditampilkan. Pemesan boleh mengunggah contoh desain sendiri.
+- Isian wajib: nama tim, nama PJ, nomor WA. Opsional: contoh desain, perkiraan jumlah, dan catatan.
 - Unggahan berupa JPG, PNG, atau PDF, maksimal 5 MB.
 - Harga tidak ditampilkan.
 - Setelah terkirim, pemesan melihat kode pesanan dan informasi bahwa HLPRO akan menghubungi.
@@ -224,7 +226,7 @@ Urutan kolom tetap:
 ### F5. Halaman Sublim
 *Sebagai pihak sublim, saya ingin menyalin data siap cetak ke daftar saya.*
 
-- Menampilkan nama tim, gambar desain, tanggal dipakai, tabel pemain (tujuh kolom F3), dan statistik.
+- Menampilkan nama tim, gambar desain, tabel pemain (tujuh kolom F3), dan statistik.
 - Statistik: total jersey, jumlah anak, jumlah dewasa, jumlah setelan dan bukan setelan, serta jumlah **per ukuran** untuk anak dan dewasa.
 - Tombol "Salin Data", "Salin Data + Judul Kolom", dan "Salin Statistik". Hasilnya langsung terbagi ke sel saat ditempel.
 - Selama belum dikunci, tampil label **"Data belum final"**.
@@ -248,6 +250,12 @@ Urutan kolom tetap:
 - Jika harga satuan berbeda-beda, rinciannya dikelompokkan per harga.
 - Pembayaran vendor dapat dicatat bertahap.
 
+### F7b. Kecepatan & hasil vendor
+- Tiap pesanan menyimpan tanggal masuk vendor, tanggal selesai, dan nilai hasil 1-5 (opsional).
+- Tanggal masuk terisi otomatis saat status menjadi Produksi, dan tanggal selesai saat menjadi Selesai. Keduanya bisa dibetulkan.
+- Perbandingan vendor: rata-rata hari, tercepat, terlama, rata-rata isi pesanan, nilai hasil, dan jumlah yang sedang dikerjakan.
+- Statistik ini tampil di halaman Vendor dan Laporan, serta ikut dalam Excel dan PDF.
+
 ### F8. Nota PDF
 - Berisi logo, kode, nama tim, PJ, tanggal, rincian jumlah per kategori harga, total, DP/pembayaran, sisa, dan status.
 - Tidak memuat harga modal atau vendor.
@@ -255,7 +263,7 @@ Urutan kolom tetap:
 
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, pesanan menunggu persetujuan, uang masuk, piutang tim, utang vendor, keuntungan.
-- Daftar pesanan terdekat berdasarkan tanggal dipakai.
+- Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.
 
 ### F10. Laporan
 - **Per tim:** nama tim, vendor, jumlah jersey, total jual, total modal, untung, sisa tagihan tim, sisa utang vendor.
@@ -323,7 +331,7 @@ Nuansa **merah sporty dengan logo hitam dibalut merah**. Tata letak mengambil se
 
 | Halaman | Alamat | HP | Laptop |
 |---|---|---|---|
-| Pemesanan | `#/` | Langkah bertahap | Katalog dan formulir berdampingan |
+| Pemesanan | `#/` | Formulir lalu penjelasan alur | Formulir dan penjelasan alur berdampingan |
 | PJ | `#/tim/TOKEN` | Tabel geser, kolom nama menempel | Tabel penuh |
 | Sublim | `#/sublim/TOKEN` | Statistik lalu tabel | Desain dan statistik di samping tabel |
 | Admin | `#/admin` | Menu bawah | Menu samping |

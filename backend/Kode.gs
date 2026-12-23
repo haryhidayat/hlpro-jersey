@@ -7,6 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
+const VERSI = 2; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -17,7 +18,8 @@ const STATUS = ['BARU', 'DESAIN', 'PRODUKSI', 'SELESAI', 'DIAMBIL', 'BATAL'];
 const SKEMA = {
   Pesanan: ['id', 'kode', 'nama_tim', 'pj_nama', 'pj_wa', 'tgl_dipakai', '#perkiraan_jumlah', 'catatan', 'desain_sumber', 'katalog_id',
     'desain_file_id', 'vendor_id', 'size_chart_id', 'kategori_harga_id', '#harga_jual_default', '#harga_modal_default', 'status',
-    'terkunci', 'token_pj', 'token_sublim', 'sumber', '#revisi', 'dibuat_pada', 'diperbarui_pada'],
+    'terkunci', 'token_pj', 'token_sublim', 'sumber', '#revisi', 'dibuat_pada', 'diperbarui_pada',
+    'tgl_masuk_vendor', 'tgl_selesai_vendor', '#nilai_vendor'],
   Pemain: ['id', 'pesanan_id', '#urutan', 'nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'setelan', 'keterangan',
     'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas'],
   PembayaranTim: ['id', 'pesanan_id', 'pemain_id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
@@ -53,7 +55,6 @@ function doPost(e) {
 }
 
 const RUTE = {
-  'publik.boot': { fn: publikBoot_ },
   'publik.pesan': { fn: publikPesan_ },
   'pj.ambil': { fn: pjAmbil_ },
   'pj.simpan': { fn: pjSimpan_, tulis: true },
@@ -67,6 +68,7 @@ const RUTE = {
   'pesanan.buat': { fn: pesananBuat_, admin: true, tulis: true },
   'pesanan.setujui': { fn: pesananSetujui_, admin: true, tulis: true },
   'pesanan.ubah': { fn: pesananUbah_, admin: true, tulis: true },
+  'pesanan.vendor': { fn: pesananVendor_, admin: true, tulis: true },
   'pesanan.status': { fn: pesananStatus_, admin: true, tulis: true },
   'pesanan.kunci': { fn: pesananKunci_, admin: true, tulis: true },
   'pesanan.gantiLink': { fn: pesananGantiLink_, admin: true, tulis: true },
@@ -111,7 +113,17 @@ function ss_() {
   const id = prop_('SPREADSHEET_ID');
   if (!id) tolak_('Aplikasi belum disiapkan. Jalankan setupAppEnvironment() di Apps Script.');
   _SS = SpreadsheetApp.openById(id);
+  if (Number(prop_('SKEMA_VERSI')) !== VERSI) { siapkanLembar_(_SS); setProp_('SKEMA_VERSI', VERSI); }
   return _SS;
+}
+/** Buat lembar yang belum ada dan tambahkan kolom baru di ujung kanan. Data lama tidak diubah. */
+function siapkanLembar_(ss) {
+  Object.keys(SKEMA).forEach(function (n) {
+    const sh = ss.getSheetByName(n) || ss.insertSheet(n), k = kolom_(n), kurang = k.length - sh.getMaxColumns();
+    if (kurang > 0) sh.insertColumnsAfter(sh.getMaxColumns(), kurang);
+    sh.getRange(1, 1, 1, k.length).setValues([k]).setFontWeight('bold').setBackground('#E5181F').setFontColor('#FFFFFF');
+    sh.setFrozenRows(1);
+  });
 }
 function kolom_(nama) { return SKEMA[nama].map(function (k) { return k.replace('#', ''); }); }
 
@@ -241,28 +253,15 @@ function infoDesain_(p) {
 // ============================================================
 // PUBLIK
 // ============================================================
-function katalogAktif_() {
-  return baca_('Katalog').filter(function (k) { return k.aktif === 'YA'; }).sort(function (a, b) { return a.urutan - b.urutan; })
-    .map(function (k) { return { id: k.id, nama: k.nama, file_id: k.file_id }; });
-}
-function publikBoot_() {
-  const c = CacheService.getScriptCache(), ada = c.get('katalog');
-  if (ada) return ok_({ katalog: JSON.parse(ada) });
-  const k = katalogAktif_();
-  try { c.put('katalog', JSON.stringify(k), 3600); } catch (e) { /* terlalu besar untuk cache */ }
-  return ok_({ katalog: k });
-}
-
 function dataTim_(d, wajib) {
   const o = {
     nama_tim: teks_(d.nama_tim, 80), pj_nama: teks_(d.pj_nama, 80), pj_wa: teks_(d.pj_wa, 20).replace(/[^\d+]/g, ''),
-    tgl_dipakai: tgl_(d.tgl_dipakai), perkiraan_jumlah: Math.min(uang_(d.perkiraan_jumlah), 5000), catatan: teks_(d.catatan, 600)
+    perkiraan_jumlah: Math.min(uang_(d.perkiraan_jumlah), 5000), catatan: teks_(d.catatan, 600)
   };
   if (!o.nama_tim) tolak_('Nama tim wajib diisi.');
   if (wajib) {
     if (!o.pj_nama) tolak_('Nama penanggung jawab wajib diisi.');
     if (!/^\+?\d{9,15}$/.test(o.pj_wa)) tolak_('Nomor WhatsApp belum benar.');
-    if (!o.tgl_dipakai) tolak_('Tanggal dipakai wajib diisi.');
   }
   return o;
 }
@@ -280,7 +279,7 @@ function pesananKosong_(o) {
   Object.keys(o).forEach(function (k) { dasar[k] = o[k]; });
   return dasar;
 }
-function pasangDesain_(o, d, wajib) {
+function pasangDesain_(o, d) {
   if (d.katalog_id) {
     const k = cari_('Katalog', String(d.katalog_id));
     if (!k || k.aktif !== 'YA') tolak_('Desain yang dipilih sudah tidak tersedia. Pilih desain lain.');
@@ -288,7 +287,7 @@ function pasangDesain_(o, d, wajib) {
   } else if (d.file) {
     o.desain_file_id = simpanFile_(d.file, 'FOLDER_DESAIN', o.nama_tim + ' - ' + hariIni_(), true).getId();
     o.desain_sumber = 'UPLOAD'; o.katalog_id = '';
-  } else if (wajib) tolak_('Pilih desain atau unggah desain Anda.');
+  }
 }
 
 function publikPesan_(d) {
@@ -302,7 +301,7 @@ function publikPesan_(d) {
     const jam = 'laju_' + Utilities.formatDate(new Date(), ZONA, 'yyyyMMddHH'), n = Number(c.get(jam) || 0);
     if (n >= 20) tolak_('Pesanan yang masuk sedang sangat banyak. Coba lagi satu jam lagi.');
     const o = dataTim_(d, true);
-    pasangDesain_(o, d, true);
+    pasangDesain_(o, { file: d.file });
     o.sumber = 'PUBLIK';
     const p = tambah_('Pesanan', pesananKosong_(o));
     c.put(jam, String(n + 1), 3700);
@@ -319,7 +318,7 @@ function emailPesanan_(p) {
     const ke = prop_('EMAIL_ADMIN');
     if (!ke) return;
     const esc = function (s) { return String(s || '-').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    const baris = [['Kode', p.kode], ['Nama tim', p.nama_tim], ['Penanggung jawab', p.pj_nama], ['WhatsApp', p.pj_wa], ['Tanggal dipakai', p.tgl_dipakai],
+    const baris = [['Kode', p.kode], ['Nama tim', p.nama_tim], ['Penanggung jawab', p.pj_nama], ['WhatsApp', p.pj_wa],
       ['Perkiraan jumlah', p.perkiraan_jumlah || '-'], ['Desain', infoDesain_(p).nama], ['Catatan', p.catatan]];
     const url = prop_('FRONTEND_URL');
     const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #eadfdf;border-radius:14px;overflow:hidden">'
@@ -351,7 +350,7 @@ function kolomPemain_(x, tambahan) {
 }
 function pjData_(p) {
   return {
-    kode: p.kode, nama_tim: p.nama_tim, pj_nama: p.pj_nama, tgl_dipakai: p.tgl_dipakai, status: p.status, terkunci: p.terkunci === 'YA', revisi: p.revisi,
+    kode: p.kode, nama_tim: p.nama_tim, pj_nama: p.pj_nama, status: p.status, terkunci: p.terkunci === 'YA', revisi: p.revisi,
     desain: infoDesain_(p), chart: chartDetail_(p.size_chart_id), toleransi: (cari_('SizeChart', p.size_chart_id) || {}).toleransi || '',
     pemain: pemainDari_(p.id).map(function (x) { const o = kolomPemain_(x, ['id']); o.lunas = x.lunas === 'YA'; return o; })
   };
@@ -367,7 +366,7 @@ function pjSimpan_(d) {
 function sublimAmbil_(d) {
   const p = pesananToken_(d.t, 'sublim');
   return ok_({
-    kode: p.kode, nama_tim: p.nama_tim, tgl_dipakai: p.tgl_dipakai, terkunci: p.terkunci === 'YA', desain: infoDesain_(p),
+    kode: p.kode, nama_tim: p.nama_tim, terkunci: p.terkunci === 'YA', desain: infoDesain_(p),
     urutan_ukuran: chartDetail_(p.size_chart_id).map(function (x) { return { kelompok: x.kelompok, ukuran: x.ukuran }; }),
     pemain: pemainDari_(p.id).map(function (x) { return kolomPemain_(x); })
   });
@@ -489,7 +488,7 @@ function pasangSandi_(sandi) { const salt = acak_(32); PROPS.setProperties({ ADM
 // ============================================================
 function adminBoot_() {
   return ok_({
-    pesanan: baca_('Pesanan'), pemain: baca_('Pemain'), bayarTim: baca_('PembayaranTim'), bayarVendor: baca_('PembayaranVendor'),
+    versi: VERSI, pesanan: baca_('Pesanan'), pemain: baca_('Pemain'), bayarTim: baca_('PembayaranTim'), bayarVendor: baca_('PembayaranVendor'),
     vendor: baca_('Vendor'), chart: baca_('SizeChart'), chartDetail: baca_('SizeChartDetail'), kategori: baca_('KategoriHarga'), katalog: baca_('Katalog'),
     setelan: { email: prop_('EMAIL_ADMIN'), sandiAwal: prop_('SANDI_AWAL') === '1' }
   });
@@ -512,7 +511,7 @@ function pesananBuat_(d) {
   const o = dataTim_(d, false);
   const p = pesananKosong_(o);
   pasangProduksi_(p, d);
-  pasangDesain_(p, d, false);
+  pasangDesain_(p, d);
   p.sumber = 'ADMIN'; p.status = 'DESAIN';
   tambah_('Pesanan', p);
   log_('ADMIN', 'PESANAN_BUAT', p.id, p.kode + ' ' + p.nama_tim);
@@ -530,7 +529,7 @@ function pesananSetujui_(d) {
 function pesananUbah_(d) {
   const p = pesananWajib_(d.id), o = dataTim_(d, false);
   Object.keys(o).forEach(function (k) { p[k] = o[k]; });
-  pasangDesain_(p, d, false);
+  pasangDesain_(p, d);
   if (p.status !== 'BARU') {
     const chartLama = p.size_chart_id, vendorLama = p.vendor_id;
     if (d.vendor_id && d.vendor_id !== vendorLama && baca_('PembayaranVendor').some(function (b) { return b.pesanan_id === p.id && b.batal !== 'YA'; })) {
@@ -555,9 +554,23 @@ function pesananStatus_(d) {
   if (!p.vendor_id && s !== 'BATAL' && s !== 'BARU') tolak_('Setujui pesanan dan pilih vendornya dulu.');
   if (p.vendor_id && s === 'BARU') tolak_('Pesanan yang sudah disetujui tidak bisa kembali ke Baru.');
   p.status = s; p.diperbarui_pada = kini_();
+  // Tanggal vendor terisi otomatis bila masih kosong, dan tetap bisa dibetulkan
+  if (s === 'PRODUKSI' && !p.tgl_masuk_vendor) p.tgl_masuk_vendor = hariIni_();
+  if (s === 'SELESAI' && !p.tgl_selesai_vendor) p.tgl_selesai_vendor = hariIni_();
   simpan_('Pesanan');
   log_('ADMIN', 'STATUS', p.id, s);
   return irisan_(p, 'Status diperbarui.');
+}
+function pesananVendor_(d) {
+  const p = pesananWajib_(d.id), masuk = tgl_(d.tgl_masuk_vendor), selesai = tgl_(d.tgl_selesai_vendor), nilai = Number(d.nilai_vendor) || 0;
+  if (!p.vendor_id) tolak_('Pilih vendor dulu.');
+  if (selesai && !masuk) tolak_('Isi tanggal masuk vendor dulu.');
+  if (selesai && selesai < masuk) tolak_('Tanggal selesai tidak boleh sebelum tanggal masuk.');
+  if ([0, 1, 2, 3, 4, 5].indexOf(nilai) < 0) tolak_('Nilai hasil harus 1 sampai 5.');
+  p.tgl_masuk_vendor = masuk; p.tgl_selesai_vendor = selesai; p.nilai_vendor = nilai; p.diperbarui_pada = kini_();
+  simpan_('Pesanan');
+  log_('ADMIN', 'TANGGAL_VENDOR', p.id, (masuk || '-') + ' s.d. ' + (selesai || '-'));
+  return irisan_(p, 'Pengerjaan vendor tersimpan.');
 }
 function pesananKunci_(d) {
   const p = pesananWajib_(d.id);
@@ -683,7 +696,6 @@ function masterSimpan_(d) {
   if (!x.nama) tolak_('Nama wajib diisi.');
   if (d.tabel === 'Vendor' && !cari_('SizeChart', x.size_chart_id)) tolak_('Pilih panduan ukuran untuk vendor ini.');
   simpan_(d.tabel);
-  if (d.tabel === 'Katalog') CacheService.getScriptCache().remove('katalog');
   return adminBoot_();
 }
 function chartSimpan_(d) {
@@ -707,7 +719,6 @@ function katalogUnggah_(d) {
   f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
   const urut = baca_('Katalog').reduce(function (m, k) { return Math.max(m, k.urutan); }, 0) + 1;
   tambah_('Katalog', { id: id_(), nama: nama, file_id: f.getId(), urutan: urut, aktif: 'YA' });
-  CacheService.getScriptCache().remove('katalog');
   return adminBoot_();
 }
 function setelanSimpan_(d) {
@@ -733,12 +744,6 @@ function setupAppEnvironment() {
   }
   _SS = null; _MEMO = {};
   const ss = ss_();
-  Object.keys(SKEMA).forEach(function (n) {
-    if (ss.getSheetByName(n)) return;
-    const sh = ss.insertSheet(n), k = kolom_(n);
-    sh.getRange(1, 1, 1, k.length).setValues([k]).setFontWeight('bold').setBackground('#E5181F').setFontColor('#FFFFFF');
-    sh.setFrozenRows(1);
-  });
   ['Sheet1', 'Sheet 1'].forEach(function (n) { const s = ss.getSheetByName(n); if (s && ss.getSheets().length > 1) ss.deleteSheet(s); });
   isiAwal_();
 

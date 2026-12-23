@@ -33,7 +33,7 @@ async function muatDesain(el, desain, unduh) {
 }
 AKSI.perbesar = b => { const i = $('img', b); dialog('Desain', h`<img class="besar-img" src="${i.src}" alt="${i.alt}">`, 'lebar'); };
 
-const kepalaTim = (d, tambahan) => h`<section class="tim-kepala"><div class="desain-kotak" id="desainTim"></div><div class="tim-info"><p class="kode-kecil">${d.kode}</p><h1>${d.nama_tim}</h1><p class="tim-tgl">${ikon('kalender')} Dipakai ${tglIndo(d.tgl_dipakai)}</p>${tambahan}</div></section>`;
+const kepalaTim = (d, tambahan) => h`<section class="tim-kepala"><div class="desain-kotak" id="desainTim"></div><div class="tim-info"><p class="kode-kecil">${d.kode}</p><h1>${d.nama_tim}</h1>${tambahan}</div></section>`;
 
 function gambarPJ() {
   const d = Tim.d;

@@ -4,9 +4,9 @@ module.exports = function buat() {
   const props = {}, cache = {}, berkas = {}, email = [], log = [], buku = {};
   const sbyte = b => [...b].map(x => (x > 127 ? x - 256 : x)), buf = b => Buffer.from(b.map(x => x & 255));
   const Sheet = nama => {
-    const s = { nama, d: [], f: [], maks: 1000 };
+    const s = { nama, d: [], f: [], maks: 1000, kolom: 26 };
     const range = (r, c, nr = 1, nc = 1) => {
-      if (r < 1 || c < 1 || nr < 1 || nc < 1 || r + nr - 1 > s.maks) throw new Error(`Range di luar batas ${nama} ${r},${c},${nr},${nc}`);
+      if (r < 1 || c < 1 || nr < 1 || nc < 1 || r + nr - 1 > s.maks || c + nc - 1 > s.kolom) throw new Error(`Range di luar batas ${nama} ${r},${c},${nr},${nc}`);
       const o = {
         getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => s.d[r - 1 + i]?.[c - 1 + j] ?? '')),
         setNumberFormats: v => { cek(v); v.forEach((b, i) => b.forEach((x, j) => { (s.f[r - 1 + i] ||= [])[c - 1 + j] = x; })); return o; },
@@ -19,7 +19,7 @@ module.exports = function buat() {
       const cek = v => { if (v.length !== nr || v.some(b => b.length !== nc)) throw new Error(`Ukuran data tidak cocok ${nama}`); };
       return o;
     };
-    return Object.assign(s, { getRange: range, getName: () => nama, getMaxRows: () => s.maks, insertRowsAfter: (_, n) => { s.maks += n; }, setFrozenRows: () => {}, getLastRow: () => { let n = s.d.length; while (n && !(s.d[n - 1] || []).some(x => x !== '' && x !== undefined)) n--; return n; } });
+    return Object.assign(s, { getRange: range, getName: () => nama, getMaxRows: () => s.maks, getMaxColumns: () => s.kolom, insertColumnsAfter: (_, n) => { s.kolom += n; }, insertRowsAfter: (_, n) => { s.maks += n; }, setFrozenRows: () => {}, getLastRow: () => { let n = s.d.length; while (n && !(s.d[n - 1] || []).some(x => x !== '' && x !== undefined)) n--; return n; } });
   };
   const Buku = id => { const lembar = [Sheet('Sheet1')]; return { getId: () => id, getUrl: () => 'https://contoh/' + id, getSheetByName: n => lembar.find(s => s.nama === n) || null, insertSheet: n => { const s = Sheet(n); lembar.push(s); return s; }, getSheets: () => lembar, deleteSheet: s => lembar.splice(lembar.indexOf(s), 1), lembar }; };
   const Blob = (b, m, n) => ({ getBytes: () => b, getContentType: () => m, getName: () => n });

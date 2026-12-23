@@ -21,7 +21,7 @@ function zip(berkas) {
 function buatXlsx(lembar) {
   const x = s => esc(String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''));
   const kol = i => i < 26 ? String.fromCharCode(65 + i) : kol(Math.floor(i / 26) - 1) + kol(i % 26);
-  const sel = (v, r, c, s) => typeof v === 'number' ? `<c r="${kol(c)}${r}" s="${s ?? 2}"><v>${v}</v></c>` : `<c r="${kol(c)}${r}" t="inlineStr" s="${s ?? 0}"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const sel = (v, r, c, s) => typeof v === 'number' ? `<c r="${kol(c)}${r}" s="${s ?? (Number.isInteger(v) ? 2 : 0)}"><v>${v}</v></c>` : `<c r="${kol(c)}${r}" t="inlineStr" s="${s ?? 0}"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
   const isi = l => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${l.judul.map((j, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(40, Math.max(j.length, ...l.baris.map(r => String(r[i] ?? '').length)) + 4)}" customWidth="1"/>`).join('')}</cols><sheetData><row r="1">${l.judul.map((j, i) => sel(j, 1, i, 1)).join('')}</row>${l.baris.map((r, n) => `<row r="${n + 2}">${r.map((v, i) => sel(v, n + 2, i)).join('')}</row>`).join('')}</sheetData></worksheet>`;
   const kep = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', ns = 'http://schemas.openxmlformats.org/', rel = ns + 'officeDocument/2006/relationships';
   return zip([
@@ -58,7 +58,7 @@ const GAYA_TABEL = { theme: 'grid', styles: { fontSize: 9.5, cellPadding: 2.4, l
 async function notaPdf(p, pemain, bayar, k) {
   const d = await kertas('NOTA PESANAN', `${p.kode}  |  ${tglIndo(hariIni())}`), kiri = 14;
   d.setFontSize(10.5);
-  [['Tim', p.nama_tim], ['Penanggung jawab', p.pj_nama || '-'], ['Tanggal dipakai', tglIndo(p.tgl_dipakai)]].forEach(([a, b], i) => { d.setFont('helvetica', 'normal'); d.setTextColor(110); d.text(a, kiri, 52 + i * 6.5); d.setFont('helvetica', 'bold'); d.setTextColor(20); d.text(String(b), kiri + 40, 52 + i * 6.5); });
+  [['Tim', p.nama_tim], ['Penanggung jawab', p.pj_nama || '-'], ['Tanggal pesan', tglIndo(p.dibuat_pada)]].forEach(([a, b], i) => { d.setFont('helvetica', 'normal'); d.setTextColor(110); d.text(a, kiri, 52 + i * 6.5); d.setFont('helvetica', 'bold'); d.setTextColor(20); d.text(String(b), kiri + 40, 52 + i * 6.5); });
   const lunas = k.total > 0 && k.sisa <= 0;
   d.setFillColor(...(lunas ? [21, 128, 61] : [180, 83, 9])); d.roundedRect(158, 47, 38, 11, 2, 2, 'F'); d.setTextColor(255); d.setFontSize(12); d.text(lunas ? 'LUNAS' : 'BELUM LUNAS', 177, 54.2, { align: 'center' }); d.setTextColor(20);
   const grup = {};
@@ -76,7 +76,7 @@ async function laporanPdf(sub, lembar) {
   lembar.forEach(l => {
     if (y > 170) { d.addPage(); y = 20; }
     d.setFont('helvetica', 'bold'); d.setFontSize(13); d.text(l.nama, 14, y);
-    d.autoTable({ ...GAYA_TABEL, startY: y + 4, head: [l.judul], body: l.baris.map(r => r.map(v => typeof v === 'number' ? v.toLocaleString('id-ID') : v)), styles: { ...GAYA_TABEL.styles, fontSize: 8.5 }, didParseCell: c => { if (typeof l.baris[0]?.[c.column.index] === 'number') c.cell.styles.halign = 'right'; } });
+    d.autoTable({ ...GAYA_TABEL, startY: y + 4, head: [l.judul], body: l.baris.map(r => r.map(v => typeof v === 'number' ? v.toLocaleString('id-ID') : v)), rowPageBreak: 'avoid', styles: { ...GAYA_TABEL.styles, fontSize: 8.5 }, didParseCell: c => { if (l.baris.some(r => typeof r[c.column.index] === 'number')) c.cell.styles.halign = 'right'; } });
     y = d.lastAutoTable.finalY + 14;
   });
   d.save(`Laporan HLPRO ${hariIni()}.pdf`);

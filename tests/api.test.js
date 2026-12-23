@@ -1,7 +1,7 @@
 // Jalankan: node --test
 const { test } = require('node:test'), assert = require('node:assert'), buat = require('./gas-tiruan');
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64').toString('base64');
-const TIM = { nama_tim: 'Garuda FC', pj_nama: 'Budi', pj_wa: '0812-3456-7890', tgl_dipakai: '2027-02-01', file: { mime: 'image/png', b64: PNG } };
+const TIM = { nama_tim: 'Garuda FC', pj_nama: 'Budi', pj_wa: '0812-3456-7890', file: { mime: 'image/png', b64: PNG } };
 function siap() {
   const g = buat(); g.jalankan('setupAppEnvironment()');
   const sandi = g.log.find(l => l.startsWith('KATA SANDI')).split(': ')[1], token = g.api('auth.masuk', { sandi }).data.token;
@@ -13,7 +13,7 @@ function siap() {
 const orang = (n, x = {}) => ({ id: 'pemain' + String(n).padStart(4, '0'), nama_pemesan: 'Orang ' + n, nama_punggung: 'P' + n, nomor_punggung: '0' + n, kelompok: 'DEWASA', ukuran: 'L', setelan: true, keterangan: '', ...x });
 
 test('setup aman dijalankan dua kali', () => { const { g, sandi } = siap(), h = { ...g.props }; g.jalankan('setupAppEnvironment()'); assert.equal(g.props.ADMIN_HASH, h.ADMIN_HASH); assert.equal(g.props.SPREADSHEET_ID, h.SPREADSHEET_ID); assert.ok(g.api('auth.masuk', { sandi }).success); });
-test('semua rute admin menolak tanpa sesi', () => { const { g } = siap(); const rute = JSON.parse(g.jalankan('JSON.stringify(Object.keys(RUTE).filter(k=>RUTE[k].admin))')); assert.ok(rute.length > 15); for (const r of rute) for (const t of [undefined, 'admin.9999999999999.x.y']) assert.equal(g.api(r, {}, t).code, 'AUTH', r); const buka = JSON.parse(g.jalankan('JSON.stringify(Object.keys(RUTE).filter(k=>!RUTE[k].admin))')); assert.deepEqual(buka.sort(), ['auth.masuk', 'desain.unduh', 'pj.ambil', 'pj.simpan', 'publik.boot', 'publik.pesan', 'sublim.ambil']); });
+test('semua rute admin menolak tanpa sesi', () => { const { g } = siap(); const rute = JSON.parse(g.jalankan('JSON.stringify(Object.keys(RUTE).filter(k=>RUTE[k].admin))')); assert.ok(rute.length > 15); for (const r of rute) for (const t of [undefined, 'admin.9999999999999.x.y']) assert.equal(g.api(r, {}, t).code, 'AUTH', r); const buka = JSON.parse(g.jalankan('JSON.stringify(Object.keys(RUTE).filter(k=>!RUTE[k].admin))')); assert.deepEqual(buka.sort(), ['auth.masuk', 'desain.unduh', 'pj.ambil', 'pj.simpan', 'publik.pesan', 'sublim.ambil']); });
 test('login terkunci setelah lima kali salah', () => { const { g, sandi } = siap(); for (let i = 0; i < 5; i++) assert.ok(!g.api('auth.masuk', { sandi: 'salah' }).success); assert.match(g.api('auth.masuk', { sandi }).message, /Terlalu banyak/); });
 test('ganti sandi mengakhiri sesi lama', () => { const { g, sandi, token } = siap(); const r = g.api('auth.gantiSandi', { lama: sandi, baru: 'jerseymerah2027' }, token); assert.ok(r.success); assert.equal(g.api('admin.boot', {}, token).code, 'AUTH'); assert.ok(g.api('admin.boot', {}, r.data.token).success); });
 test('pesanan publik tersimpan sekali dan mengirim email', () => { const { g, boot } = siap(), d = { ...TIM, nama_tim: '<b>Tim</b>', nonce: 'abcdefghij1234567890' }; const a = g.api('publik.pesan', d), b = g.api('publik.pesan', d); assert.equal(a.data.kode, b.data.kode); assert.equal(boot().pesanan.length, 1); assert.equal(g.email.length, 1); assert.ok(!g.email[0].htmlBody.includes('<b>Tim')); assert.ok(!Object.values(g.berkas).some(f => f.publik), 'desain pemesan tidak boleh publik'); });
@@ -42,5 +42,20 @@ test('DP lalu lunas semua tidak terhitung dua kali; vendor dan pembatalan benar'
 });
 test('ganti vendor menyesuaikan nama ukuran', () => { const { g, adm, kat, pesan, setuju } = siap(), p = pesan(); setuju(p.id); g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(1, { ukuran: 'XXL' })] }); const r = adm('pesanan.ubah', { ...TIM, file: undefined, id: p.id, vendor_id: 'vendorlosco', kategori_harga_id: kat, harga_jual: 1, harga_modal: 1 }); assert.ok(r.success, r.message); assert.equal(r.data.pemain[0].ukuran, '2XL'); assert.ok(g.api('pj.ambil', { t: p.token_pj }).data.chart.some(c => c.ukuran === '4XL')); });
 test('ganti link mematikan link lama; pesanan batal menutup link', () => { const { g, adm, pesan, setuju } = siap(), p = pesan(); setuju(p.id); const r = adm('pesanan.gantiLink', { id: p.id, jenis: 'pj' }); assert.equal(g.api('pj.ambil', { t: p.token_pj }).code, 'LINK'); assert.ok(g.api('pj.ambil', { t: r.data.pesanan.token_pj }).success); adm('pesanan.status', { id: p.id, status: 'BATAL' }); assert.match(g.api('pj.ambil', { t: r.data.pesanan.token_pj }).message, /dibatalkan/); });
-test('katalog, kategori, dan panduan ukuran', () => { const { g, adm } = siap(); let r = adm('katalog.unggah', { nama: 'Merah', file: { mime: 'image/png', b64: PNG } }); assert.ok(r.success, r.message); assert.equal(g.api('publik.boot').data.katalog.length, 1); adm('master.simpan', { tabel: 'Katalog', baris: { id: r.data.katalog[0].id, aktif: '' } }); assert.equal(g.api('publik.boot').data.katalog.length, 0); assert.ok(!adm('master.simpan', { tabel: 'Log', baris: {} }).success); assert.ok(!adm('chart.simpan', { nama: 'A', detail: [{ ukuran: 'XXL' }, { ukuran: '2XL' }] }).success); });
+test('katalog, kategori, dan panduan ukuran', () => { const { g, adm } = siap(); let r = adm('katalog.unggah', { nama: 'Merah', file: { mime: 'image/png', b64: PNG } }); assert.ok(r.success, r.message); r = adm('master.simpan', { tabel: 'Katalog', baris: { id: r.data.katalog[0].id, aktif: '' } }); assert.equal(r.data.katalog[0].aktif, ''); assert.ok(!adm('master.simpan', { tabel: 'Log', baris: {} }).success); assert.ok(!adm('chart.simpan', { nama: 'A', detail: [{ ukuran: 'XXL' }, { ukuran: '2XL' }] }).success); });
 test('lebih dari 1000 baris pemain tetap tersimpan', () => { const { g, pesan, setuju, boot } = siap(); for (let t = 0; t < 4; t++) { const p = pesan(); setuju(p.id); const r = g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: Array.from({ length: 300 }, (_, i) => orang(t * 300 + i)) }); assert.ok(r.success, r.message); } assert.equal(boot().pemain.length, 1200); });
+test('pesanan tanpa desain diterima', () => { const { pesan } = siap(); assert.equal(pesan({ file: undefined }).desain_sumber, ''); });
+test('tanggal vendor terisi otomatis, bisa dibetulkan, dan divalidasi', () => {
+  const { g, adm, pesan, setuju } = siap(), p = pesan(), isi = (a, b, n) => adm('pesanan.vendor', { id: p.id, tgl_masuk_vendor: a, tgl_selesai_vendor: b, nilai_vendor: n }); setuju(p.id);
+  let r = adm('pesanan.status', { id: p.id, status: 'PRODUKSI' }); assert.match(r.data.pesanan.tgl_masuk_vendor, /^\d{4}-/); assert.equal(r.data.pesanan.tgl_selesai_vendor, '');
+  r = isi('2026-12-01', '2026-12-09', 4); assert.ok(r.success, r.message); assert.equal(r.data.pesanan.nilai_vendor, 4);
+  r = adm('pesanan.status', { id: p.id, status: 'SELESAI' }); assert.equal(r.data.pesanan.tgl_selesai_vendor, '2026-12-09');
+  assert.ok(!isi('2026-12-09', '2026-12-01', 4).success); assert.ok(!isi('', '2026-12-01', 4).success); assert.ok(!isi('2026-12-01', '', 9).success);
+  assert.ok(!JSON.stringify([g.api('pj.ambil', { t: p.token_pj }), g.api('sublim.ambil', { t: p.token_sublim })]).includes('2026-12-09'));
+});
+test('spreadsheet versi lama ditambah kolom tanpa mengubah data', () => {
+  const { g, pesan, boot } = siap(), p = pesan(), sh = g.buku.ss1.getSheetByName('Pesanan');
+  sh.d.forEach(b => b.splice(24)); sh.f.forEach(b => b.splice(24)); sh.kolom = 26; sh.d[1][5] = '2027-02-01'; delete g.props.SKEMA_VERSI;
+  const q = boot().pesanan[0]; assert.equal(q.kode, p.kode); assert.equal(q.dibuat_pada, p.dibuat_pada); assert.equal(q.tgl_masuk_vendor, ''); assert.equal(sh.kolom, 27); assert.equal(sh.d[0][26], 'nilai_vendor');
+  assert.ok(pesan().kode !== p.kode); assert.equal(boot().pesanan[0].tgl_dipakai, '2027-02-01');
+});
