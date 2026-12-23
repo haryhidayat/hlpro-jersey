@@ -26,10 +26,10 @@ Untuk memeriksa: buka URL itu di browser. Kalau berhasil, muncul tulisan `API HL
 
 ## Bagian 3: Pengaturan awal
 
-Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Di menu **Pengaturan**:
+Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Daftar harga ada di menu **Keuangan**, sisanya di menu **Pengaturan**:
 
 1. **Ganti kata sandi.**
-2. Isi **Daftar harga**: harga jual dan modal tiap vendor untuk Setelan, Atasan saja, dan tambahan seperti kerah polo atau embos. Yang belum tahu boleh dikosongkan.
+2. Buka **Keuangan > Daftar harga**, lalu isi harga jual dan modal tiap vendor untuk Setelan, Atasan saja, dan tambahan seperti kerah polo atau embos. Yang belum tahu boleh dikosongkan.
 3. Bila perlu, unggah **gambar katalog** desain untuk dipasang ke pesanan tim. Katalog ini tidak tampil di halaman pemesanan.
 4. Periksa **email** penerima pemberitahuan. Awalnya memakai email akun Google Anda.
 
@@ -38,7 +38,7 @@ Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Di me
 1. Kirim pesanan percobaan dari halaman depan. Email pemberitahuan harus masuk.
 2. Di admin, setujui pesanan itu dan pilih vendornya.
 3. Buka **Link PJ**, isi beberapa pemain, lalu cek hasilnya di admin.
-4. Kunci data, buka **Link sublim**, klik **Salin data**, lalu tempel ke Google Sheets. Pastikan nomor seperti `07` tetap utuh.
+4. Kunci data, buka **Link sublim**, blok sebagian tabel, klik kanan > **Salin**, lalu tempel ke Google Sheets. Pastikan nomor seperti `07` tetap utuh.
 
 ## Kalau ada masalah
 

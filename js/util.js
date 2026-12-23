@@ -40,6 +40,7 @@ const IKON = {
   kembali: '<path d="M14 6l-6 6 6 6"/>', kanan: '<path d="m10 6 6 6-6 6"/>', keluar: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
   hapus: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', ubah: '<path d="M4 20l1-4L16 5l3 3L8 19l-4 1Z"/>', putar: '<path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>',
   awas: '<path d="M12 4 2.5 20h19L12 4ZM12 10v4M12 17v.5"/>', gambar: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="m5 17 5-5 4 4 2-2 4 4"/><circle cx="15" cy="9" r="1.3"/>',
+  dompet: '<rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M15 15h3M6 6l10-3v3"/>',
   mata: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>', orang: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-6 8-6s8 2 8 6"/>'
 };
 const ikon = n => mentah(`<svg class="ikon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IKON[n]}</svg>`);
@@ -99,14 +100,15 @@ const isianRp = (nama, nilai, atribut = '') => h`<span class="isian-rp"><span>Rp
 // SALIN KE SPREADSHEET
 // ============================================
 const amanSel = v => /^[=+@]|^-(?!\d+$)/.test(v) ? "'" + v : v; // jangan sampai isian berjalan sebagai rumus
-async function salinTabel(baris, pesan = 'Tersalin. Tinggal tempel di spreadsheet.') {
+function bentukSalin(baris) {
   baris = baris.map(r => r.map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')));
   const teks = baris.map(r => r.map(amanSel).join('\t')).join('\n');
   // Versi HTML menjaga nomor seperti 07 tetap teks di Excel dan Google Sheets
   const html = '<google-sheets-html-origin><table>' + baris.map(r => '<tr>' + r.map(v => /^0\d+$/.test(v) || amanSel(v) !== v
     ? `<td style="mso-number-format:'\\@'" data-sheets-value="${esc(JSON.stringify({ 1: 2, 2: v }))}">${esc(v)}</td>` : `<td>${esc(v)}</td>`).join('') + '</tr>').join('') + '</table>';
-  await salin(teks, html, pesan);
+  return { teks, html };
 }
+async function salinTabel(baris, pesan = 'Tersalin. Tinggal tempel di spreadsheet.') { const { teks, html } = bentukSalin(baris); await salin(teks, html, pesan); }
 async function salin(teks, html, pesan = 'Tersalin.') {
   try {
     if (html && window.ClipboardItem) await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([teks], { type: 'text/plain' }), 'text/html': new Blob([html], { type: 'text/html' }) })]);

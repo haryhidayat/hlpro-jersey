@@ -4,7 +4,7 @@ Sistem web pengelolaan pemesanan jersey berbasis Google Apps Script.
 
 | | |
 |---|---|
-| Versi | 1.3 |
+| Versi | 1.4 |
 | Status | Disetujui, sudah dibangun |
 | Platform | Tampilan di GitHub Pages; server di Google Apps Script, Sheets, Drive, Gmail |
 | Aset | `docs/referensi/` (logo, referensi UI, size chart vendor) |
@@ -237,6 +237,10 @@ Urutan kolom tetap:
 - Selama belum dikunci, tampil label **"Data belum final"**.
 - Tidak memuat status lunas, harga, vendor, maupun nama dan nomor PJ.
 
+### F5b. Blok dan Excel di halaman sublim
+- Sel tabel bisa diblok dengan mouse, Shift+klik, judul kolom, nomor baris, atau keyboard, lalu disalin lewat klik kanan atau Ctrl+C.
+- Excel berisi dua lembar: daftar pemain dan jumlah per ukuran. Nomor seperti 07 tetap utuh.
+
 ### F6. Pembayaran tim
 *Sebagai admin, saya ingin tahu siapa yang sudah lunas dan berapa sisa tagihan tim.*
 
@@ -274,8 +278,13 @@ Urutan kolom tetap:
 - Tidak memuat harga modal atau vendor.
 - Dibuat dan diunduh dari Panel Admin, lalu admin mengirimnya sendiri ke PJ.
 
+### F8b. Menu Keuangan
+- Semua angka uang (harga, modal, pembayaran, tagihan vendor, untung, nota, laporan) hanya ada di menu Keuangan.
+- Halaman Ringkasan, Pesanan, Vendor, dan Pengaturan tidak menampilkan uang atau status lunas, supaya aman dibuka di depan pemesan.
+- Saat mencatat pesanan, admin hanya memilih vendor dan mencentang tambahan. Harganya diambil dari daftar harga.
+
 ### F9. Ringkasan Admin
-- Kartu: pesanan aktif, pesanan menunggu persetujuan, uang masuk, piutang tim, utang vendor, keuntungan.
+- Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.
 
 ### F10. Laporan

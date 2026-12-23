@@ -23,9 +23,12 @@ const Admin = {
   /** Kirim perubahan, gabungkan hasilnya, lalu gambar ulang. */
   async kirim(action, data) { const r = await Api.admin(action, data); if (Admin.data) { Admin.terima(r); Admin.gambar(); } if (r.message) toast(r.message); return r; }
 };
-const MENU = [['', 'Ringkasan', 'beranda'], ['pesanan', 'Pesanan', 'tas'], ['vendor', 'Vendor', 'toko'], ['laporan', 'Laporan', 'laporan'], ['pengaturan', 'Pengaturan', 'setelan']];
+const MENU = [['', 'Ringkasan', 'beranda'], ['pesanan', 'Pesanan', 'tas'], ['vendor', 'Vendor', 'toko'], ['keuangan', 'Keuangan', 'dompet'], ['pengaturan', 'Pengaturan', 'setelan']];
 
 async function halamanAdmin(r) {
+  // Alamat lama sebelum keuangan dipisah ke menunya sendiri
+  if (r[0] === 'laporan') r = ['keuangan', 'laporan'];
+  if (r[0] === 'pesanan' && ['harga', 'bayar'].includes(r[2])) r = ['keuangan', r[1], r[2]];
   Admin.rute = r;
   if (!localStorage.getItem(SESI)) return halamanMasuk();
   if (Admin.data) return Admin.gambar();
@@ -57,7 +60,7 @@ FORM.masuk = async v => {
 
 Admin.gambar = () => {
   if (!(Admin.data.versi >= 3)) return tampilkan($('#app'), h`<div class="admin">${kepala()}<main id="utama"><section class="berhasil"><h1>Server perlu diperbarui</h1><p>Tampilan admin sudah versi baru, tetapi server masih versi lama. Tempel Kode.gs terbaru di Apps Script, lalu pilih Deploy > Manage deployments > New version. Data Anda aman.</p><button class="tombol" data-a="muatUlang">Sudah, muat ulang</button></section></main></div>`);
-  const [hal = '', id, tab] = Admin.rute, isi = hal === 'pesanan' && id ? detailPesanan(id, tab || 'pemain') : (HALAMAN[hal] || HALAMAN[''])();
+  const [hal = '', id, tab] = Admin.rute, isi = hal === 'pesanan' && id ? detailPesanan(id, tab || 'pemain') : hal === 'keuangan' && id && !ISI_UANG[id] ? detailKeuangan(id, tab || 'bayar') : (HALAMAN[hal] || HALAMAN[''])();
   const baru = Admin.data.pesanan.filter(p => p.status === 'BARU').length;
   document.title = (MENU.find(m => m[0] === hal)?.[1] || 'Admin') + ' - HLPRO JERSEY';
   if (!$('.admin')) tampilkan($('#app'), h`<div class="admin">${kepala(h`<button class="tombol-kepala" data-a="segarkan" aria-label="Muat ulang data">${ikon('putar')}</button><button class="tombol-kepala" data-a="keluar" aria-label="Keluar">${ikon('keluar')}</button>`)}<nav class="menu" aria-label="Menu admin"></nav><main id="utama"></main></div>`);
@@ -92,11 +95,11 @@ function bandingVendor(daftar) {
     <dl class="info">${[k.n && ['Tercepat / terlama', `${k.cepat} / ${k.lama} hari`], k.nCepat && ['Kalau dipercepat', `${satuDes(k.rataCepat)} hari (${k.nCepat} pesanan)`], k.beres && ['Pesanan selesai', k.beres], k.n && ['Rata-rata isi', satuDes(k.jersey) + ' jersey'], ['Nilai hasil', k.nNilai ? `${satuDes(k.nilai)} dari 5 (${k.nNilai} pesanan)` : 'Belum dinilai'], ['Sedang dikerjakan', k.jalan + ' pesanan']].filter(Boolean).map(([a, b]) => h`<div><dt>${a}</dt><dd>${b}</dd></div>`)}</dl></div>`)}</div>`;
 }
 function barisPesanan(p) {
-  const k = Admin.hitung(p), persen = k.total ? Math.min(100, Math.max(0, Math.round(k.masuk / k.total * 100))) : 0;
+  const n = Admin.pemain(p.id).length;
   return h`<a class="baris-pesanan" href="#/admin/pesanan/${p.id}"><span class="bp-nama"><b>${p.nama_tim}</b><small>${p.kode}${p.vendor_id ? ' · ' + Admin.nama('vendor', p.vendor_id) : ''}</small></span>
     <span class="bp-status">${lencanaStatus(p.status)}${p.cepat ? h`<span class="lencana kuning">Dipercepat</span>` : ''}${p.terkunci ? h`<span class="terkunci" title="Data dikunci">${ikon('kunci')}</span>` : ''}</span>
     <span class="bp-tgl">${diVendor(p) ? h`<b>${Math.max(0, tglBeda(p.tgl_masuk_vendor, hariIni()))} hari</b><small>di vendor</small>` : lamaVendor(p) !== null ? h`<b>${lamaVendor(p)} hari</b><small>selesai ${tglIndo(p.tgl_selesai_vendor)}</small>` : h`<b>${tglIndo(p.dibuat_pada)}</b><small>tanggal pesan</small>`}</span>
-    ${p.status === 'BARU' ? h`<span class="bp-uang"><small>${p.pj_nama}</small></span>` : h`<span class="bp-uang"><b>${k.sisa > 0 ? 'Sisa ' + rp(k.sisa) : k.total ? 'Lunas' : 'Belum ada pemain'}</b><span class="batang" role="img" aria-label="${persen}% terbayar"><i style="width:${persen}%"></i></span><small>${k.lunasN} dari ${k.jumlah} pemain lunas</small></span>`}${ikon('kanan')}</a>`;
+    <span class="bp-uang"><b>${p.status === 'BARU' ? p.pj_nama : n ? n + ' pemain' : 'Belum ada pemain'}</b></span>${ikon('kanan')}</a>`;
 }
 function grafikUntung(daftar) {
   const per = {}; daftar.forEach(p => { const b = p.dibuat_pada.slice(0, 7); per[b] = (per[b] || 0) + Admin.hitung(p).untung; });
@@ -115,13 +118,12 @@ function grafikUntung(daftar) {
 // ============================================
 const HALAMAN = {
   ''() {
-    const resmi = Admin.resmi(), k = resmi.map(Admin.hitung), jml = f => k.reduce((a, x) => a + f(x), 0), baru = Admin.data.pesanan.filter(p => p.status === 'BARU');
+    const resmi = Admin.resmi(), baru = Admin.data.pesanan.filter(p => p.status === 'BARU');
     const aktif = resmi.filter(p => p.status === 'DESAIN' || p.status === 'PRODUKSI'), dekat = [...aktif].sort((a, b) => (diVendor(a) ? a.tgl_masuk_vendor : '9' + a.dibuat_pada).localeCompare(diVendor(b) ? b.tgl_masuk_vendor : '9' + b.dibuat_pada)).slice(0, 6);
-    return h`<div class="judul-hal"><h1>Ringkasan</h1><button class="tombol" data-a="pesananBaru">${ikon('tambah')} Pesanan baru</button></div>${catatanKurang(resmi)}
-    <div class="angka-kisi">${kartuAngka('Keuntungan', rp(jml(x => x.untung)), `Dari ${resmi.length} pesanan`, 'utama')}${kartuAngka('Uang masuk', rp(jml(x => x.masuk)))}${kartuAngka('Piutang tim', rp(jml(x => Math.max(0, x.sisa))), 'Belum dibayar tim')}${kartuAngka('Utang vendor', rp(jml(x => Math.max(0, x.sisaVendor))), 'Belum dibayar ke vendor')}${kartuAngka('Pesanan aktif', aktif.length)}${kartuAngka('Menunggu persetujuan', baru.length)}</div>
+    return h`<div class="judul-hal"><h1>Ringkasan</h1><button class="tombol" data-a="pesananBaru">${ikon('tambah')} Pesanan baru</button></div>
+    <div class="angka-kisi empat">${kartuAngka('Pesanan aktif', aktif.length)}${kartuAngka('Menunggu persetujuan', baru.length)}${kartuAngka('Sedang di vendor', aktif.filter(diVendor).length)}${kartuAngka('Jersey dikerjakan', aktif.reduce((a, p) => a + Admin.pemain(p.id).length, 0))}</div>
     ${baru.length ? h`<section class="bidang"><h2>Menunggu persetujuan</h2><div class="daftar">${baru.map(barisPesanan)}</div></section>` : ''}
-    <section class="bidang"><h2>Sedang dikerjakan</h2>${dekat.length ? h`<div class="daftar">${dekat.map(barisPesanan)}</div>` : h`<p class="kosong">Belum ada pesanan yang sedang dikerjakan.</p>`}</section>
-    <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(resmi)}</div></section>`;
+    <section class="bidang"><h2>Sedang dikerjakan</h2>${dekat.length ? h`<div class="daftar">${dekat.map(barisPesanan)}</div>` : h`<p class="kosong">Belum ada pesanan yang sedang dikerjakan.</p>`}</section>`;
   },
   pesanan() {
     const pilih = [['AKTIF', 'Aktif'], ['BARU', 'Baru'], ['DESAIN', 'Desain'], ['PRODUKSI', 'Produksi'], ['SELESAI', 'Selesai'], ['DIAMBIL', 'Diambil'], ['BATAL', 'Batal'], ['', 'Semua']];
@@ -130,24 +132,14 @@ const HALAMAN = {
   },
   vendor() {
     return h`<div class="judul-hal"><h1>Vendor</h1></div><section class="bidang"><h2>Perbandingan vendor</h2>${bandingVendor(Admin.resmi())}</section>${Admin.data.vendor.map(v => {
-      const ps = Admin.resmi().filter(p => p.vendor_id === v.id), k = ps.map(Admin.hitung), jml = f => k.reduce((a, x) => a + f(x), 0);
+      const ps = Admin.resmi().filter(p => p.vendor_id === v.id);
       if (!ps.length && !v.aktif) return '';
-      return h`<section class="bidang"><h2>${v.nama}</h2><div class="angka-kisi tiga">${kartuAngka('Total tagihan', rp(jml(x => x.modal)), ps.length + ' pesanan')}${kartuAngka('Sudah dibayar', rp(jml(x => x.keVendor)))}${kartuAngka('Sisa', rp(jml(x => x.sisaVendor)), '', jml(x => x.sisaVendor) > 0 ? 'utama' : '')}</div>
-      ${ps.length ? h`<div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th>Masuk</th><th>Selesai</th><th class="n">Lama</th><th class="n">Nilai</th><th class="n">Jersey</th><th class="n">Tagihan</th><th class="n">Dibayar</th><th class="n">Sisa</th><th></th></tr></thead><tbody>${ps.map((p, i) => h`<tr><td><b>${p.nama_tim}</b><small>${p.kode}${p.cepat ? ', dipercepat' : ''}</small></td><td>${tglIndo(p.tgl_masuk_vendor)}</td><td>${tglIndo(p.tgl_selesai_vendor)}</td><td class="n">${lamaVendor(p) === null ? '-' : lamaVendor(p) + ' hari'}</td><td class="n">${+p.nilai_vendor || '-'}</td><td class="n">${k[i].jumlah}</td><td class="n">${rp(k[i].modal)}</td><td class="n">${rp(k[i].keVendor)}</td><td class="n"><b>${rp(k[i].sisaVendor)}</b></td><td class="n"><a class="tombol sekunder kecil" href="#/admin/pesanan/${p.id}/vendor">Buka</a></td></tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pesanan untuk vendor ini.</p>`}</section>`;
+      return h`<section class="bidang"><h2>${v.nama}</h2>${ps.length ? h`<div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th>Masuk</th><th>Selesai</th><th class="n">Lama</th><th class="n">Nilai</th><th class="n">Jersey</th><th></th></tr></thead><tbody>${ps.map(p => h`<tr><td><b>${p.nama_tim}</b><small>${p.kode}${p.cepat ? ', dipercepat' : ''}</small></td><td>${tglIndo(p.tgl_masuk_vendor)}</td><td>${tglIndo(p.tgl_selesai_vendor)}</td><td class="n">${lamaVendor(p) === null ? '-' : lamaVendor(p) + ' hari'}</td><td class="n">${+p.nilai_vendor || '-'}</td><td class="n">${Admin.pemain(p.id).length}</td><td class="n"><a class="tombol sekunder kecil" href="#/admin/pesanan/${p.id}/vendor">Buka</a></td></tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pesanan untuk vendor ini.</p>`}</section>`;
     })}`;
-  },
-  laporan() {
-    const f = Admin.lap;
-    return h`<div class="judul-hal"><h1>Laporan</h1><div class="alat"><button class="tombol sekunder" data-a="lapSalin">${ikon('salin')} Salin</button><button class="tombol sekunder" data-a="lapPdf">${ikon('unduh')} PDF</button><button class="tombol" data-a="lapExcel">${ikon('unduh')} Excel</button></div></div>
-    <div class="penyaring kartu lap"><label class="isian"><span>Dari</span><input type="date" data-c="lap" name="dari" value="${f.dari}"></label><label class="isian"><span>Sampai</span><input type="date" data-c="lap" name="sampai" value="${f.sampai}"></label>
-      <label class="isian"><span>Vendor</span><select data-c="lap" name="vendor"><option value="">Semua</option>${Admin.data.vendor.map(v => h`<option value="${v.id}" ${v.id === f.vendor ? 'selected' : ''}>${v.nama}</option>`)}</select></label>
-      <label class="isian"><span>Status bayar</span><select data-c="lap" name="lunas"><option value="">Semua</option><option value="YA" ${f.lunas === 'YA' ? 'selected' : ''}>Lunas</option><option value="TIDAK" ${f.lunas === 'TIDAK' ? 'selected' : ''}>Belum lunas</option></select></label>
-      <label class="isian"><span>Cari tim</span><input type="search" value="${f.cari}" data-cari="laporan"></label></div><div id="isiLaporan">${isiLaporan()}</div>`;
   },
   pengaturan() {
     const D = Admin.data, aktif = (tabel, x) => h`<label class="saklar"><input type="checkbox" data-c="masterAktif" data-tabel="${tabel}" data-id="${x.id}" ${x.aktif ? 'checked' : ''}><span></span><em>${x.aktif ? 'Aktif' : 'Nonaktif'}</em></label>`;
     return h`<div class="judul-hal"><h1>Pengaturan</h1></div>
-    ${bagianDaftarHarga()}
     <section class="bidang"><div class="bidang-kepala"><h2>Katalog desain</h2><label class="tombol">${ikon('unggah')} Tambah gambar<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="samar" data-c="katalogUnggah"></label></div>
       ${D.katalog.length ? h`<div class="katalog kecil">${[...D.katalog].sort((a, b) => a.urutan - b.urutan).map(k => h`<div class="kartu-desain ${k.aktif ? '' : 'mati'}"><span class="foto">${gambarKatalog(k.file_id, k.nama, 400)}</span><span class="nama">${k.nama}</span><div class="alat">${aktif('Katalog', k)}<button class="tombol-ikon" data-a="masterUbah" data-tabel="Katalog" data-id="${k.id}" aria-label="Ubah nama ${k.nama}">${ikon('ubah')}</button></div></div>`)}</div>` : h`<p class="kosong">Belum ada desain. Tambahkan gambar untuk dipasang ke pesanan tim. Katalog ini hanya terlihat oleh Anda.</p>`}</section>
     <div class="dua-bidang"><section class="bidang"><div class="bidang-kepala"><h2>Vendor</h2><button class="tombol sekunder" data-a="masterUbah" data-tabel="Vendor">${ikon('tambah')} Tambah</button></div>
@@ -174,6 +166,14 @@ document.addEventListener('input', e => {
 });
 
 // ---------- laporan ----------
+function halamanLaporan() {
+  const f = Admin.lap;
+  return h`<div class="bidang-kepala lap-kepala"><h2>Laporan</h2><div class="alat"><button class="tombol sekunder" data-a="lapSalin">${ikon('salin')} Salin</button><button class="tombol sekunder" data-a="lapPdf">${ikon('unduh')} PDF</button><button class="tombol" data-a="lapExcel">${ikon('unduh')} Excel</button></div></div>
+  <div class="penyaring kartu lap"><label class="isian"><span>Dari</span><input type="date" data-c="lap" name="dari" value="${f.dari}"></label><label class="isian"><span>Sampai</span><input type="date" data-c="lap" name="sampai" value="${f.sampai}"></label>
+    <label class="isian"><span>Vendor</span><select data-c="lap" name="vendor"><option value="">Semua</option>${Admin.data.vendor.map(v => h`<option value="${v.id}" ${v.id === f.vendor ? 'selected' : ''}>${v.nama}</option>`)}</select></label>
+    <label class="isian"><span>Status bayar</span><select data-c="lap" name="lunas"><option value="">Semua</option><option value="YA" ${f.lunas === 'YA' ? 'selected' : ''}>Lunas</option><option value="TIDAK" ${f.lunas === 'TIDAK' ? 'selected' : ''}>Belum lunas</option></select></label>
+    <label class="isian"><span>Cari tim</span><input type="search" value="${f.cari}" data-cari="laporan"></label></div><div id="isiLaporan">${isiLaporan()}</div>`;
+}
 function dataLaporan() {
   const f = Admin.lap, q = f.cari.toLowerCase();
   const tim = Admin.resmi().map(p => ({ p, k: Admin.hitung(p) })).filter(({ p, k }) => { const t = p.dibuat_pada.slice(0, 10), lunas = k.total > 0 && k.sisa <= 0; return (!f.dari || t >= f.dari) && (!f.sampai || t <= f.sampai) && (!f.vendor || p.vendor_id === f.vendor) && (!f.lunas || (f.lunas === 'YA') === lunas) && (!q || (p.nama_tim + ' ' + p.kode).toLowerCase().includes(q)); }).sort((a, b) => a.p.dibuat_pada.localeCompare(b.p.dibuat_pada));
@@ -193,7 +193,7 @@ function isiLaporan() {
   <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(tim.map(x => x.p))}</div></section>
   <section class="bidang"><h2>Perbandingan vendor</h2>${bandingVendor(tim.map(x => x.p))}</section>
   <section class="bidang"><h2>Per tim</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th>Vendor</th><th class="n">Jersey</th><th class="n">Total jual</th><th class="n">Total modal</th><th class="n">Untung</th><th class="n">Sisa tim</th><th class="n">Sisa vendor</th></tr></thead>
-    <tbody>${tim.map(({ p, k }) => h`<tr><td><a href="#/admin/pesanan/${p.id}"><b>${p.nama_tim}</b></a><small>${tglIndo(p.dibuat_pada)}</small></td><td>${Admin.nama('vendor', p.vendor_id)}</td><td class="n">${k.jumlah}</td><td class="n">${rp(k.total)}</td><td class="n">${rp(k.modal)}</td><td class="n"><b>${rp(k.untung)}</b></td><td class="n">${rp(k.sisa)}</td><td class="n">${rp(k.sisaVendor)}</td></tr>`)}</tbody>
+    <tbody>${tim.map(({ p, k }) => h`<tr><td><a href="#/admin/keuangan/${p.id}"><b>${p.nama_tim}</b></a><small>${tglIndo(p.dibuat_pada)}</small></td><td>${Admin.nama('vendor', p.vendor_id)}</td><td class="n">${k.jumlah}</td><td class="n">${rp(k.total)}</td><td class="n">${rp(k.modal)}</td><td class="n"><b>${rp(k.untung)}</b></td><td class="n">${rp(k.sisa)}</td><td class="n">${rp(k.sisaVendor)}</td></tr>`)}</tbody>
     <tfoot><tr><th colspan="2">Total</th><td class="n">${jml(k => k.jumlah)}</td><td class="n">${rp(jml(k => k.total))}</td><td class="n">${rp(jml(k => k.modal))}</td><td class="n">${rp(jml(k => k.untung))}</td><td class="n">${rp(jml(k => k.sisa))}</td><td class="n">${rp(jml(k => k.sisaVendor))}</td></tr></tfoot></table></div></section>
   <section class="bidang"><h2>Per vendor</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Vendor</th><th class="n">Pesanan</th><th class="n">Total tagihan</th><th class="n">Sudah dibayar</th><th class="n">Sisa</th></tr></thead><tbody>${vendor.map(x => h`<tr><td><b>${x.v.nama}</b></td><td class="n">${x.n}</td><td class="n">${rp(x.modal)}</td><td class="n">${rp(x.bayar)}</td><td class="n"><b>${rp(x.sisa)}</b></td></tr>`)}</tbody></table></div></section>`;
 }

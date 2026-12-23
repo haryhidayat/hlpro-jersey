@@ -161,7 +161,7 @@ class Grid {
 const lencanaLunas = l => h`<span class="lencana ${l ? 'hijau' : 'kuning'}">${l ? 'Lunas' : 'Belum'}</span>`;
 
 /** Tabel biasa (tidak bisa diubah) yang bisa diblok lalu disalin. */
-const tabelBaca = (pemain, lunas) => pemain.length ? h`<div class="grid-bungkus"><table class="grid baca"><thead><tr>${JUDUL_SALIN.map(j => h`<th scope="col">${j}</th>`)}${lunas ? h`<th scope="col">Status</th>` : ''}</tr></thead>
+const tabelBaca = (pemain, lunas = false, excel = '') => pemain.length ? h`<div class="grid-bungkus"><table class="grid baca" data-blok="${excel}" tabindex="0" aria-label="Daftar pemain"><thead><tr>${JUDUL_SALIN.map(j => h`<th scope="col">${j}</th>`)}${lunas ? h`<th scope="col">Status</th>` : ''}</tr></thead>
   <tbody>${barisSalin(pemain).map((r, i) => h`<tr>${r.map(c => h`<td>${c}</td>`)}${lunas ? h`<td>${lencanaLunas(pemain[i].lunas)}</td>` : ''}</tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pemain di daftar ini.</p>`;
 
 // ============================================

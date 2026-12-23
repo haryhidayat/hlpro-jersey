@@ -34,6 +34,14 @@ function buatXlsx(lembar) {
   ]);
 }
 
+/** Excel daftar pemain dan jumlah per ukuran. Nomor punggung tetap teks supaya 07 tidak menjadi 7. */
+function unduhPemain(d, pemain, urutan) {
+  if (!pemain.length) return toast('Belum ada pemain untuk diunduh.', 'galat');
+  const lembar = [{ nama: 'Daftar pemain', judul: JUDUL_SALIN, baris: barisSalin(pemain) }, { nama: 'Jumlah per ukuran', judul: ['Ukuran', 'Jumlah'], baris: barisStatistik(statistik(pemain, urutan)) }];
+  unduhBlob(buatXlsx(lembar), `Data cetak ${d.kode} ${d.nama_tim}${d.terkunci ? '' : ' (belum final)'}.xlsx`.replace(/[\\/:*?"<>|]/g, '-'));
+  toast('Excel diunduh.');
+}
+
 // ============================================
 // PDF (jsPDF dimuat hanya saat dibutuhkan)
 // ============================================

@@ -24,7 +24,7 @@ function kelompokHarga(p, k) {
   if (p.cepat && cepat && nCepat(p)) hasil.push({ nama: 'Biaya percepatan', harga: cepat, n: nCepat(p), satuan: p.cepat_per === 'JERSEY' ? 'jersey' : 'kali' });
   return hasil;
 }
-const catatanKurang = ps => { const n = ps.filter(p => hargaKurang(p).length); return n.length ? h`<p class="catatan awas">${ikon('awas')}<span>Keuntungan belum akurat karena harga belum lengkap di: ${n.slice(0, 4).map((p, i) => h`${i ? ', ' : ''}<a href="#/admin/pesanan/${p.id}/harga">${p.nama_tim}</a>`)}${n.length > 4 ? ` dan ${n.length - 4} pesanan lain` : ''}.</span></p>` : ''; };
+const catatanKurang = ps => { const n = ps.filter(p => hargaKurang(p).length); return n.length ? h`<p class="catatan awas">${ikon('awas')}<span>Keuntungan belum akurat karena harga belum lengkap di: ${n.slice(0, 4).map((p, i) => h`${i ? ', ' : ''}<a href="#/admin/keuangan/${p.id}/harga">${p.nama_tim}</a>`)}${n.length > 4 ? ` dan ${n.length - 4} pesanan lain` : ''}.</span></p>` : ''; };
 
 // ---------- harga di Pengaturan ----------
 const hargaMaster = (item, untuk) => Admin.data.hargaItem.find(x => x.item_id === item && x.untuk === untuk)?.harga ?? null;
@@ -57,6 +57,8 @@ function rapikanHarga(v) {
   return hasil;
 }
 const isiKolomHarga = (f, awalan, untuk) => $$(`[name^=${awalan}_]`, f).forEach(i => { const n = hargaMaster(i.name.slice(2), untuk); i.value = n === null ? '' : n.toLocaleString('id-ID'); });
+/** Centang tambahan saat mencatat pesanan, tanpa menampilkan harga. */
+const isianTambahan = () => { const t = itemUrut().filter(i => i.aktif && i.jenis !== 'DASAR'); return t.length ? h`<fieldset class="pilih-tambahan"><legend>Tambahan untuk seluruh tim <i>opsional</i></legend>${t.map(i => h`<label class="cek"><input type="checkbox" name="t_${i.id}"><span class="kotak">${ikon('cek')}</span><b>${i.nama}</b></label>`)}</fieldset>` : ''; };
 AKSI.ambilHarga = b => { const f = b.form; isiKolomHarga(f, 'j', 'JUAL'); isiKolomHarga(f, 'm', Admin.pesanan(b.dataset.id).vendor_id); f.dataset.kotor = 'YA'; toast('Harga terbaru sudah diisikan. Tekan Simpan harga tim.'); };
 const KIRIM_HARGA = {
   hargaTim: v => ['harga.simpan', rapikanHarga(v)],

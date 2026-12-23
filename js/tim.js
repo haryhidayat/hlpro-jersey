@@ -73,8 +73,9 @@ function gambarSublim() {
   const d = Tim.d, s = statistik(d.pemain, d.urutan_ukuran);
   tampilkan($('#app'), h`<div class="publik">${kepala()}<main id="utama" class="tim">${kepalaTim(d, d.terkunci ? h`<p class="lencana hijau">${ikon('cek')} Data final, siap cetak</p>` : h`<p class="lencana kuning">${ikon('awas')} Data belum final</p>`)}
     <section class="kartu bidang"><div class="bidang-kepala"><h2>Jumlah per ukuran</h2><div class="alat"><button class="tombol sekunder" data-a="salinStat">${ikon('salin')} Salin statistik</button></div></div>${tampilStatistik(s)}</section>
-    <section class="kartu bidang"><div class="bidang-kepala"><h2>Daftar pemain</h2><div class="alat"><button class="tombol" data-a="salinSublim">${ikon('salin')} Salin data</button><button class="tombol sekunder" data-a="salinSublim" data-judul="1">Salin data + judul kolom</button></div></div>
-      ${d.terkunci ? '' : h`<p class="catatan awas">${ikon('awas')} Daftar masih bisa berubah. Tunggu sampai data final sebelum mencetak.</p>`}${tabelBaca(d.pemain)}</section></main></div>`);
+    <section class="kartu bidang"><div class="bidang-kepala"><h2>Daftar pemain</h2><div class="alat"><button class="tombol" data-a="salinSublim">${ikon('salin')} Salin data</button><button class="tombol sekunder" data-a="salinSublim" data-judul="1">Salin + judul kolom</button><button class="tombol sekunder" data-a="excelSublim">${ikon('unduh')} Download Excel</button></div></div>
+      ${d.terkunci ? '' : h`<p class="catatan awas">${ikon('awas')} Daftar masih bisa berubah. Tunggu sampai data final sebelum mencetak.</p>`}${d.pemain.length ? h`<p class="kecil petunjuk-blok">Blok sel dengan mouse seperti di spreadsheet, lalu klik kanan dan pilih Salin, atau tekan Ctrl+C. Klik judul kolom untuk memilih satu kolom.</p>` : ''}${tabelBaca(d.pemain, false, 'excelSublim')}</section></main></div>`);
 }
+AKSI.excelSublim = () => unduhPemain(Tim.d, Tim.d.pemain, Tim.d.urutan_ukuran);
 AKSI.salinStat = () => salinTabel(barisStatistik(statistik(Tim.d.pemain, Tim.d.urutan_ukuran)), 'Statistik tersalin.');
 AKSI.salinSublim = b => Tim.d.pemain.length ? salinTabel([...(b.dataset.judul ? [JUDUL_SALIN] : []), ...barisSalin(Tim.d.pemain)]) : toast('Belum ada pemain untuk disalin.', 'galat');
