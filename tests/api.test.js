@@ -135,3 +135,11 @@ test('hapus permanen hanya untuk pesanan batal, dan tim lain tidak tersentuh', (
   const d = boot(); assert.deepEqual([d.pesanan, d.pemain, d.bayarTim, d.bayarVendor].map(t => t.map(x => x.pesanan_id || x.id)), [[b.id], [b.id], [b.id], [b.id]]);
   assert.equal(Object.values(g.berkas).filter(f => f.sampah).length, 2); assert.equal(g.api('pj.ambil', { t: a.token_pj }).code, 'LINK'); assert.ok(!adm('pesanan.hapus', { id: a.id }).success);
 });
+test('warna sel tersimpan, terlihat PJ dan sublim, dan isian ngawur ditolak', () => {
+  const { g, adm, pesan, setuju, boot } = siap(), p = pesan(); setuju(p.id);
+  const kirim = pemain => g.api('pj.simpan', { t: p.token_pj, revisi: boot().pesanan[0].revisi, pemain });
+  assert.ok(kirim([orang(1, { warna: 'kkkkkk' }), orang(2, { warna: '=SUM(1)' }), orang(3, { warna: 'oooooo' })]).success);
+  const { token_sublim } = boot().pesanan[0], lihat = () => g.api('sublim.ambil', { t: token_sublim }).data.pemain.map(x => x.warna);
+  assert.deepEqual(lihat(), ['kkkkkk', '', '']); assert.equal(g.api('pj.ambil', { t: p.token_pj }).data.pemain[0].warna, 'kkkkkk');
+  kirim([orang(1), orang(2)]); assert.deepEqual(lihat(), ['kkkkkk', '']); kirim([orang(1, { warna: '' })]); assert.deepEqual(lihat(), ['']);
+});

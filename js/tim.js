@@ -47,7 +47,7 @@ function gambarPJ() {
     <section class="kartu bidang" id="statPJ"></section></main></div>`);
   segarStatPJ();
   if (d.terkunci) return;
-  Tim.grid = new Grid($('#grid'), { pemain: d.pemain, chart: d.chart, tampilLunas: true, saatUbah: () => { penyimpanAktif.ubah(); segarStatPJ(); } });
+  Tim.grid = new Grid($('#grid'), { pemain: d.pemain, chart: d.chart, bisaWarna: d.bisa_warna, tampilLunas: true, saatUbah: () => { penyimpanAktif.ubah(); segarStatPJ(); } });
   const t = Tim.t, grid = Tim.grid;
   penyimpanAktif = new Penyimpan(async () => {
     const r = await Api.panggil('pj.simpan', { t, revisi: d.revisi, pemain: grid.data() });

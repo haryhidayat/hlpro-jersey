@@ -335,3 +335,10 @@ button.kartu-desain:hover img { scale: 1.04; }
 .pegangan { display: none; position: absolute; right: -1px; bottom: -1px; z-index: 1; width: 10px; height: 10px; background: var(--merah); border: 1.5px solid #fff; cursor: crosshair; }
 .menu-lembar { min-width: 250px; } .menu-lembar button { justify-content: space-between; min-height: 36px; font-weight: 500; } .menu-lembar kbd { font: inherit; font-size: .8572rem; color: var(--redup); } .menu-lembar hr { border: 0; border-top: 1px solid var(--garis); margin: 5px 8px; }
 @media (hover: hover) and (pointer: fine) { .grid td input, .grid td select { height: 36px; } .grid .k-hapus .tombol-ikon { width: 36px; height: 34px; min-height: 0; } .grid-alat button { min-height: 34px; min-width: 36px; } .grid-alat small { display: block; } #grid:focus-within .pegangan { display: block; } }
+
+/* ---------- penanda warna ---------- */
+#app .grid td[data-w=k] { background-color: #FFF176; } #app .grid td[data-w=h] { background-color: #B7EBA6; } #app .grid td[data-w=b] { background-color: #A9DCFF; } #app .grid td[data-w=m] { background-color: #FFB3D1; } #app .grid td[data-w=j] { background-color: #FFC078; } #app .grid td[data-w=u] { background-color: #D9C2FF; }
+#app .grid td[data-w]:not([data-w=""]) :is(input, select):focus { background: transparent; } #app .grid td.dipilih[data-w]:not([data-w=""]), #app #grid:focus-within td.terpilih[data-w]:not([data-w=""]) { background-image: linear-gradient(rgb(229 24 31 / .1) 0 0); }
+#grid.tampak .grid tbody td.terpilih { box-shadow: inset 0 0 0 1px var(--merah); }
+.warna-pilih { display: flex; gap: 8px; padding: 8px 10px 10px; } .menu-lembar .warna-pilih button { flex: none; display: grid; place-content: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 1px solid rgb(0 0 0 / .22); border-radius: 50%; } .menu-lembar .warna-pilih button:hover, .menu-lembar .warna-pilih button:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--merah); }
+@media (pointer: coarse) { .menu-lembar .warna-pilih button { width: 40px; height: 40px; } .menu-lembar:has(> .warna-pilih:only-child) { max-width: 230px; } .warna-pilih { flex-wrap: wrap; } }

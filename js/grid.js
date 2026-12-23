@@ -8,7 +8,10 @@ const normUkuran = u => { u = String(u || '').toUpperCase().replace(/[\s.\-]/g, 
 const labelUkuran = x => ((KELOMPOK[x.kelompok] ? KELOMPOK[x.kelompok] + ' ' : '') + (x.ukuran || '')).trim();
 const cariUkuran = (chart, kelompok, ukuran) => chart.find(c => c.kelompok === kelompok && normUkuran(c.ukuran) === normUkuran(ukuran));
 const terisi = x => !!(x.nama_pemesan || x.nama_punggung || x.nomor_punggung || x.ukuran || x.keterangan);
-const barisSalin = pemain => pemain.map((x, i) => [i + 1, x.nama_pemesan, x.nama_punggung, x.nomor_punggung, labelUkuran(x), x.setelan ? 'Setelan' : 'Atasan saja', x.keterangan]);
+/** Penanda warna sel. Di data disimpan satu huruf per kolom, misalnya "kkkkkk"; o = tanpa warna. */
+const WARNA = { k: ['Kuning', 'FFF176'], h: ['Hijau', 'B7EBA6'], b: ['Biru', 'A9DCFF'], m: ['Merah muda', 'FFB3D1'], j: ['Jingga', 'FFC078'], u: ['Ungu', 'D9C2FF'] };
+const warnaSel = (x, j) => WARNA[x.warna?.[j]] ? x.warna[j] : '';
+const barisSalin = pemain => pemain.map((x, i) => Object.assign([i + 1, x.nama_pemesan, x.nama_punggung, x.nomor_punggung, labelUkuran(x), x.setelan ? 'Setelan' : 'Atasan saja', x.keterangan], { warna: ['', ...KOLOM.map((_, j) => warnaSel(x, j))] }));
 
 /** Baca teks ukuran seperti "Anak M", "XXL dewasa", atau "L". */
 function bacaUkuran(teks, chart, anggap) {
@@ -64,6 +67,9 @@ class Grid {
       if (b) this.hapus(+b.closest('tr').dataset.i);
       if (e.target.closest('[data-tambah]')) this.tambah(5);
       if (t) this[t.dataset.tugas]();
+      const w = e.target.closest('[data-warna]'), no = this.tipe === 'touch' && e.target.closest('tbody th');
+      if (w && this.adaPilihan()) { const r = w.getBoundingClientRect(); this.bukaMenu(h`${this.pilihanWarna()}`, r.left, r.bottom + 6); }
+      if (no) { const i = +no.parentNode.dataset.i; this.a = [i, 0]; this.b = [i, K.length - 1]; document.activeElement?.blur(); this.tandai(); el.classList.add('tampak'); } // HP: ketuk nomor untuk memilih satu baris
     };
   }
   sidik() { return JSON.stringify(this.data().map(({ id, ...x }) => x)); }
@@ -78,18 +84,18 @@ class Grid {
   }
   kelasBaris(x) { return (terisi(x) && !cariUkuran(this.chart, x.kelompok, x.ukuran) ? 'salah ' : '') + (x.periksa ? 'periksa' : ''); }
   gambarBaris(x, i) {
-    const sel = (k, judul, sifat = '') => h`<td class="k-${k}"><input data-k="${k}" value="${x[k]}" aria-label="${judul} baris ${i + 1}" ${mentah(sifat)}></td>`;
+    const sel = (k, judul, sifat = '') => h`<td class="k-${k}" data-w="${warnaSel(x, K.indexOf(k))}"><input data-k="${k}" value="${x[k]}" aria-label="${judul} baris ${i + 1}" ${mentah(sifat)}></td>`;
     return h`<tr data-i="${i}" class="${this.kelasBaris(x)}"><th scope="row">${i + 1}</th>
       ${sel('nama_pemesan', 'Nama pemesan', 'maxlength="60" autocomplete="off"')}${sel('nama_punggung', 'Nama punggung', 'maxlength="40" autocomplete="off"')}${sel('nomor_punggung', 'Nomor punggung', 'maxlength="10" inputmode="numeric" autocomplete="off"')}
-      <td class="k-ukuran"><select data-k="ukuran" aria-label="Ukuran baris ${i + 1}">${this.opsiUkuran(x)}</select></td>
-      <td class="k-setelan"><select data-k="setelan" aria-label="Setelan baris ${i + 1}"><option value="1" ${x.setelan ? 'selected' : ''}>Setelan</option><option value="" ${x.setelan ? '' : 'selected'}>Atasan saja</option></select></td>
+      <td class="k-ukuran" data-w="${warnaSel(x, 3)}"><select data-k="ukuran" aria-label="Ukuran baris ${i + 1}">${this.opsiUkuran(x)}</select></td>
+      <td class="k-setelan" data-w="${warnaSel(x, 4)}"><select data-k="setelan" aria-label="Setelan baris ${i + 1}"><option value="1" ${x.setelan ? 'selected' : ''}>Setelan</option><option value="" ${x.setelan ? '' : 'selected'}>Atasan saja</option></select></td>
       ${sel('keterangan', 'Keterangan', 'maxlength="200" autocomplete="off"')}
       ${this.tampilLunas ? h`<td class="k-lunas">${terisi(x) ? lencanaLunas(x.lunas) : ''}</td>` : ''}
       <td class="k-hapus"><button type="button" class="tombol-ikon" data-hapus aria-label="Hapus baris ${i + 1}" tabindex="-1">${ikon('silang')}</button></td></tr>`;
   }
   gambar() {
     const lama = $('.grid-bungkus', this.el), atas = lama?.scrollTop, kiri = lama?.scrollLeft;
-    tampilkan(this.el, h`<div class="grid-alat"><button type="button" class="tombol-ikon" data-tugas="urungkan" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${ikon('urung')}</button><button type="button" class="tombol-ikon" data-tugas="ulangi" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">${ikon('ulang')}</button><button type="button" data-tugas="isiBawah" title="Ctrl+D">${ikon('bawah')} Isi ke bawah</button><button type="button" data-tugas="duplikat">${ikon('salin')} Duplikat baris</button><small>Klik kanan untuk pilihan lain</small></div><div class="grid-bungkus"><table class="grid"><thead><tr><th scope="col">No</th>${KOLOM.map(k => h`<th scope="col" class="k-${k[0]}">${k[1]}</th>`)}${this.tampilLunas ? h`<th scope="col">Status</th>` : ''}<th aria-label="Hapus"></th></tr></thead>
+    tampilkan(this.el, h`<div class="grid-alat"><button type="button" class="tombol-ikon" data-tugas="urungkan" title="Urungkan (Ctrl+Z)" aria-label="Urungkan">${ikon('urung')}</button><button type="button" class="tombol-ikon" data-tugas="ulangi" title="Ulangi (Ctrl+Y)" aria-label="Ulangi">${ikon('ulang')}</button><button type="button" data-tugas="isiBawah" title="Ctrl+D">${ikon('bawah')} Isi ke bawah</button><button type="button" data-tugas="duplikat">${ikon('salin')} Duplikat baris</button>${this.bisaWarna === undefined ? '' : h`<button type="button" data-warna aria-haspopup="menu">${ikon('warna')} Warna</button>`}<small>Klik kanan untuk pilihan lain</small></div><div class="grid-bungkus"><table class="grid"><thead><tr><th scope="col">No</th>${KOLOM.map(k => h`<th scope="col" class="k-${k[0]}">${k[1]}</th>`)}${this.tampilLunas ? h`<th scope="col">Status</th>` : ''}<th aria-label="Hapus"></th></tr></thead>
       <tbody>${this.baris.map((x, i) => this.gambarBaris(x, i))}</tbody></table></div><button type="button" class="grid-tambah" data-tambah>${ikon('tambah')} Tambah 5 baris</button>`);
     if (lama) Object.assign($('.grid-bungkus', this.el), { scrollTop: atas, scrollLeft: kiri });
     this.alat(); this.tandai();
@@ -174,11 +180,13 @@ class Grid {
   }
   saatFokus(e) {
     if (!e.target.dataset.k) return;
+    this.el.classList.remove('tampak');
     const l = this.letak(e.target);
     if (this.a?.join() !== l.join()) { this.a = this.b = l; this.kunciKetik = null; this.tandai(); this.setMode('pilih'); }
     if (this.tipe === 'touch') this.setMode('edit');
   }
   saatTekan(e) {
+    if (this.tipe !== 'touch' && e.button === 2 && e.target.closest('tbody')) return e.preventDefault(); // klik kanan tidak mengubah blok; menunya diurus saatMenu
     if (this.tipe === 'touch' || e.button) return;
     if (e.target.closest('.grid-alat')) return e.preventDefault(); // pilihan sel tidak hilang saat tombol ditekan
     const s = e.target.closest('td, th'); if (!s) return;
@@ -273,7 +281,13 @@ class Grid {
       else this.tiru(this.baris[r1 + (i - r1) % n], this.baris[i], K[j]);
     } this.b = [akhir, c2]; this.a = [r1, c1]; });
   }
-  kosongkan() { this.ubah(() => this.tiapSel((i, j) => { const x = this.baris[i], k = K[j]; if (k === 'ukuran') Object.assign(x, { kelompok: '', ukuran: '', periksa: false }); else x[k] = k === 'setelan' ? true : ''; })); }
+  kosongkan(potong) { this.ubah(() => this.tiapSel((i, j) => { const x = this.baris[i], k = K[j]; if (potong) this.setWarna(x, j, ''); if (k === 'ukuran') Object.assign(x, { kelompok: '', ukuran: '', periksa: false }); else x[k] = k === 'setelan' ? true : ''; })); }
+  setWarna(x, j, w) { const a = K.map((_, n) => n === j ? w || 'o' : warnaSel(x, n) || 'o').join(''); x.warna = /^o+$/.test(a) ? '' : a; }
+  beriWarna(w) {
+    if (!this.bisaWarna) return toast('Pasang Kode.gs terbaru dulu supaya warna bisa disimpan.', 'galat');
+    this.ubah(() => this.tiapSel((i, j) => this.setWarna(this.baris[i], j, w)));
+  }
+  pilihanWarna() { return h`<div class="warna-pilih" role="group" aria-label="Warna sel">${Object.entries(WARNA).map(([k, [n, w]]) => h`<button type="button" data-w-isi="${k}" title="${n}" aria-label="${n}" style="background:#${w}"></button>`)}<button type="button" data-w-isi="" title="Tanpa warna" aria-label="Tanpa warna">${ikon('silang')}</button></div>`; }
   duplikat() {
     if (!this.adaPilihan()) return;
     const { r1, r2 } = this.rentang(), baru = this.baris.slice(r1, r2 + 1).map(x => ({ ...x, id: idBaru(), lunas: false }));
@@ -284,13 +298,15 @@ class Grid {
   hapusBaris() { const { r1, r2 } = this.rentang(); this.ubah(() => { this.baris.splice(r1, r2 - r1 + 1); this.a = this.b = [r1, this.a[1]]; }); }
 
   // ---------- salin, tempel, klik kanan ----------
-  isiPilihan() { const { r1, r2, c1, c2 } = this.rentang(); return this.baris.slice(r1, r2 + 1).map(x => K.slice(c1, c2 + 1).map(k => k === 'ukuran' ? labelUkuran(x) : k === 'setelan' ? (x.setelan ? 'Setelan' : 'Atasan saja') : x[k])); }
+  isiPilihan() { const { r1, r2, c1, c2 } = this.rentang(); return this.baris.slice(r1, r2 + 1).map(x => K.slice(c1, c2 + 1).map(k => k === 'ukuran' ? labelUkuran(x) : k === 'setelan' ? (x.setelan ? 'Setelan' : 'Atasan saja') : x[k])).map((r, n) => Object.assign(r, { warna: K.map((_, j) => warnaSel(this.baris[r1 + n], j)).slice(c1, c2 + 1) })); }
+  /** Papan klip hanya membawa teks, jadi warnanya diingat di sini untuk ditempel di tabel yang sama. */
+  salinIsi() { const isi = this.isiPilihan(); Grid.papan = { teks: bentukSalin(isi).teks, warna: isi.map(r => r.warna) }; return isi; }
   saatSalin(e, potong) {
     const c = e.target;
     if (!c.dataset?.k || !this.a || (this.mode !== 'pilih' && c.selectionStart !== c.selectionEnd)) return;
-    const { teks, html } = bentukSalin(this.isiPilihan());
+    const { teks, html } = bentukSalin(this.salinIsi());
     e.clipboardData.setData('text/plain', teks); e.clipboardData.setData('text/html', html); e.preventDefault();
-    if (potong) this.kosongkan();
+    if (potong) this.kosongkan(true);
   }
   saatTempel(e) {
     const t = e.clipboardData?.getData('text/plain') ?? '', c = e.target;
@@ -299,8 +315,9 @@ class Grid {
   }
   /** Kalau pilihannya lebih besar dari yang disalin, isinya diulang sampai penuh. */
   tempelPilihan(teks) {
-    let data = urai(teks); const { r1, r2, c1, c2 } = this.rentang(), n = r2 - r1 + 1, m = c2 - c1 + 1;
-    if (m > data[0].length && data.every(r => r.length === data[0].length) && m % data[0].length === 0) data = data.map(r => Array.from({ length: m }, (_, i) => r[i % r.length]));
+    let data = urai(teks); if (this.bisaWarna && Grid.papan?.teks === teks.replace(/\r\n?/g, '\n')) data.forEach((r, i) => { r.warna = Grid.papan.warna[i]; });
+    const { r1, r2, c1, c2 } = this.rentang(), n = r2 - r1 + 1, m = c2 - c1 + 1;
+    if (m > data[0].length && data.every(r => r.length === data[0].length) && m % data[0].length === 0) data = data.map(r => Object.assign(Array.from({ length: m }, (_, i) => r[i % r.length]), { warna: r.warna && Array.from({ length: m }, (_, i) => r.warna[i % r.length]) }));
     if (n > data.length && n % data.length === 0) data = Array.from({ length: n }, (_, i) => data[i % data.length]);
     this.tempel(data, r1, K[c1]);
   }
@@ -309,19 +326,23 @@ class Grid {
     e.preventDefault(); tutupMenuBlok();
     const i = +s.parentNode.dataset.i, j = s.cellIndex - 1, r = this.a && this.rentang();
     if (j < 0) { if (!r || i < r.r1 || i > r.r2 || r.c2 - r.c1 < K.length - 1) this.pilih([i, 0], [i, K.length - 1]); } else if (!r || i < r.r1 || i > r.r2 || j < r.c1 || j > r.c2) this.pilih([i, j]); else this.pilih(this.a, this.b);
-    const { r1, r2 } = this.rentang(), n = r2 - r1 + 1, brs = n > 1 ? n + ' baris' : 'baris', m = document.createElement('div');
+    const { r1, r2 } = this.rentang(), n = r2 - r1 + 1, brs = n > 1 ? n + ' baris' : 'baris';
     const isi = [
-      ['Potong', 'Ctrl+X', () => salinTabel(this.isiPilihan(), 'Terpotong.').then(() => this.kosongkan())], ['Salin', 'Ctrl+C', () => salinTabel(this.isiPilihan(), 'Tersalin.')],
+      ['Potong', 'Ctrl+X', () => salinTabel(this.salinIsi(), 'Terpotong.').then(() => this.kosongkan(true))], ['Salin', 'Ctrl+C', () => salinTabel(this.salinIsi(), 'Tersalin.')],
       ['Tempel', 'Ctrl+V', async () => { let t; try { t = await navigator.clipboard.readText(); } catch { return toast('Peramban tidak mengizinkan. Tekan Ctrl+V untuk menempel.', 'galat'); } this.tempelPilihan(t); }],
       null, ['Isi ke bawah', 'Ctrl+D', () => this.isiBawah()], ['Kosongkan isi', 'Delete', () => this.kosongkan()],
       null, [`Duplikat ${brs}`, '', () => this.duplikat()], [`Sisipkan ${brs} di atas`, '', () => this.sisip()], [`Sisipkan ${brs} di bawah`, '', () => this.sisip(true)], [`Hapus ${brs}`, '', () => this.hapusBaris()]
     ];
-    m.className = 'menu-blok menu-lembar'; m.setAttribute('role', 'menu'); m.onmousedown = x => x.preventDefault();
-    tampilkan(m, h`${isi.map((x, n) => x ? h`<button type="button" role="menuitem" data-n="${n}"><span>${x[0]}</span><kbd>${x[1]}</kbd></button>` : h`<hr>`)}`);
-    m.onclick = x => { const b = x.target.closest('button'); if (b) isi[b.dataset.n][2](); };
+    this.bukaMenu(h`${this.bisaWarna === undefined ? '' : this.pilihanWarna()}${isi.map((x, n) => x ? h`<button type="button" role="menuitem" data-n="${n}"><span>${x[0]}</span><kbd>${x[1]}</kbd></button>` : h`<hr>`)}`, e.clientX, e.clientY, n => isi[n][2]());
+  }
+  bukaMenu(isi, x, y, saatPilih) {
+    tutupMenuBlok();
+    const m = document.createElement('div'); m.className = 'menu-blok menu-lembar'; m.setAttribute('role', 'menu'); m.onmousedown = e => e.preventDefault();
+    tampilkan(m, isi);
+    m.onclick = e => { const b = e.target.closest('button'); if (b?.dataset.wIsi !== undefined) this.beriWarna(b.dataset.wIsi); else if (b) saatPilih(b.dataset.n); };
     document.body.append(m);
-    m.style.left = Math.max(8, Math.min(e.clientX, innerWidth - m.offsetWidth - 8)) + 'px';
-    m.style.top = Math.max(8, Math.min(e.clientY, innerHeight - m.offsetHeight - 8)) + 'px';
+    m.style.left = Math.max(8, Math.min(x, innerWidth - m.offsetWidth - 8)) + 'px';
+    m.style.top = Math.max(8, Math.min(y, innerHeight - m.offsetHeight - 8)) + 'px';
   }
   /** Tempel banyak sel mulai dari satu posisi. Judul kolom dan kolom No dikenali otomatis. */
   tempel(data, mulai, kolomAwal, buangKosong) {
@@ -332,7 +353,7 @@ class Grid {
     if (data[0].length > 1 && judul.filter(Boolean).length >= 2) { peta = judul; data = data.slice(1); }
     else if (kolomAwal === 'nama_pemesan') { // buang kolom nomor urut di paling kiri
       const isi = data.filter(r => r.some(c => c.trim()));
-      if (isi.length && isi[0].length >= 4 && isi.every((r, n) => Number(r[0]) === Number(isi[0][0]) + n)) data = data.map(r => r.slice(1));
+      if (isi.length && isi[0].length >= 4 && isi.every((r, n) => Number(r[0]) === Number(isi[0][0]) + n)) data = data.map(r => Object.assign(r.slice(1), { warna: r.warna?.slice(1) }));
     }
     if (buangKosong) data = data.filter(r => r.some(c => c.trim()));
     if (!data.length) return;
@@ -343,6 +364,7 @@ class Grid {
       const x = this.baris[i];
       r.forEach((v, c) => {
         const k = peta[c]; if (!k) return;
+        if (r.warna?.[c]) this.setWarna(x, K.indexOf(k), r.warna[c]);
         v = v.trim().replace(/^'(?=[=+@-])/, ''); // tanda pengaman dari hasil salin
         if (k === 'ukuran') { x.periksa = false; Object.assign(x, bacaUkuran(v, this.chart, this.anggap)); if (x.periksa) periksa++; if (v && !cariUkuran(this.chart, x.kelompok, x.ukuran)) asing++; }
         else if (k === 'setelan') { const s = bacaSetelan(v); if (s === null) { x.setelan = true; x.keterangan = [x.keterangan, v].filter(Boolean).join(' '); } else x.setelan = s; }
@@ -372,7 +394,7 @@ const lencanaLunas = l => h`<span class="lencana ${l ? 'hijau' : 'kuning'}">${l 
 
 /** Tabel biasa (tidak bisa diubah) yang bisa diblok lalu disalin. */
 const tabelBaca = (pemain, lunas = false, excel = '') => pemain.length ? h`<div class="grid-bungkus"><table class="grid baca" data-blok="${excel}" tabindex="0" aria-label="Daftar pemain"><thead><tr>${JUDUL_SALIN.map(j => h`<th scope="col">${j}</th>`)}${lunas ? h`<th scope="col">Status</th>` : ''}</tr></thead>
-  <tbody>${barisSalin(pemain).map((r, i) => h`<tr>${r.map(c => h`<td>${c}</td>`)}${lunas ? h`<td>${lencanaLunas(pemain[i].lunas)}</td>` : ''}</tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pemain di daftar ini.</p>`;
+  <tbody>${barisSalin(pemain).map((r, i) => h`<tr>${r.map((c, j) => h`<td data-w="${r.warna[j]}">${c}</td>`)}${lunas ? h`<td>${lencanaLunas(pemain[i].lunas)}</td>` : ''}</tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pemain di daftar ini.</p>`;
 
 // ============================================
 // STATISTIK & SIZE CHART

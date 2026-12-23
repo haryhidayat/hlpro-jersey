@@ -31,6 +31,7 @@ const IKON = {
   salin: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
   tempel: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 12h6M9 16h4"/>',
   urung: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', ulang: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', bawah: '<path d="M12 4v14M6 12l6 6 6-6"/>',
+  warna: '<path d="m5 11 7-7 7 7-7 7a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8Z"/><path d="M5 12h13M20 16s2 2.5 2 4a2 2 0 0 1-4 0c0-1.5 2-4 2-4Z"/>',
   tambah: '<path d="M12 5v14M5 12h14"/>', cek: '<path d="m5 12 5 5 9-10"/>', silang: '<path d="M6 6l12 12M18 6 6 18"/>',
   kunci: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   buka: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
@@ -102,11 +103,12 @@ const isianRp = (nama, nilai, atribut = '') => h`<span class="isian-rp"><span>Rp
 // ============================================
 const amanSel = v => /^[=+@]|^-(?!\d+$)/.test(v) ? "'" + v : v; // jangan sampai isian berjalan sebagai rumus
 function bentukSalin(baris) {
+  const latar = baris.map(r => (r.warna || []).map(w => WARNA[w] ? `background:#${WARNA[w][1]};` : ''));
   baris = baris.map(r => r.map(v => String(v ?? '').replace(/[\t\r\n]+/g, ' ')));
   const teks = baris.map(r => r.map(amanSel).join('\t')).join('\n');
   // Versi HTML menjaga nomor seperti 07 tetap teks di Excel dan Google Sheets
-  const html = '<google-sheets-html-origin><table>' + baris.map(r => '<tr>' + r.map(v => /^0\d+$/.test(v) || amanSel(v) !== v
-    ? `<td style="mso-number-format:'\\@'" data-sheets-value="${esc(JSON.stringify({ 1: 2, 2: v }))}">${esc(v)}</td>` : `<td>${esc(v)}</td>`).join('') + '</tr>').join('') + '</table>';
+  const html = '<google-sheets-html-origin><table>' + baris.map((r, n) => '<tr>' + r.map((v, i) => /^0\d+$/.test(v) || amanSel(v) !== v
+    ? `<td style="${latar[n][i] || ''}mso-number-format:'\\@'" data-sheets-value="${esc(JSON.stringify({ 1: 2, 2: v }))}">${esc(v)}</td>` : `<td${latar[n][i] ? ` style="${latar[n][i]}"` : ''}>${esc(v)}</td>`).join('') + '</tr>').join('') + '</table>';
   return { teks, html };
 }
 async function salinTabel(baris, pesan = 'Tersalin. Tinggal tempel di spreadsheet.') { const { teks, html } = bentukSalin(baris); await salin(teks, html, pesan); }

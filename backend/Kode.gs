@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 5; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 6; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -24,7 +24,7 @@ const SKEMA = {
     'kiper_sumber', 'kiper_katalog_id', 'kiper_file_id'],
   Pemain: ['id', 'pesanan_id', '#urutan', 'nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'setelan', 'keterangan',
     'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas',
-    'tambahan_khusus', 'harga_manual'],
+    'tambahan_khusus', 'harga_manual', 'warna'],
   PembayaranTim: ['id', 'pesanan_id', 'pemain_id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   PembayaranVendor: ['id', 'pesanan_id', 'vendor_id', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   Vendor: ['id', 'nama', 'size_chart_id', 'aktif'],
@@ -406,13 +406,13 @@ function pesananToken_(t, jenis) {
 }
 function kolomPemain_(x, tambahan) {
   const o = {};
-  ['nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'keterangan'].concat(tambahan || []).forEach(function (k) { o[k] = x[k]; });
+  ['nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'keterangan', 'warna'].concat(tambahan || []).forEach(function (k) { o[k] = x[k]; });
   o.setelan = x.setelan === 'YA';
   return o;
 }
 function pjData_(p) {
   return {
-    kode: p.kode, nama_tim: p.nama_tim, pj_nama: p.pj_nama, status: p.status, terkunci: p.terkunci === 'YA', revisi: p.revisi,
+    kode: p.kode, nama_tim: p.nama_tim, pj_nama: p.pj_nama, status: p.status, terkunci: p.terkunci === 'YA', revisi: p.revisi, bisa_warna: true,
     desain: infoDesain_(p), desain_kiper: infoDesain_(p, 'kiper'), chart: chartDetail_(p.size_chart_id), toleransi: (cari_('SizeChart', p.size_chart_id) || {}).toleransi || '',
     pemain: pemainDari_(p.id).map(function (x) { const o = kolomPemain_(x, ['id']); o.lunas = x.lunas === 'YA'; return o; })
   };
@@ -450,6 +450,8 @@ function simpanPemain_(p, baris, olehAdmin) {
       nama_pemesan: teks_(b.nama_pemesan, 60), nama_punggung: teks_(b.nama_punggung, 40), nomor_punggung: teks_(b.nomor_punggung, 10),
       kelompok: b.kelompok === 'ANAK' ? 'ANAK' : b.kelompok === 'DEWASA' ? 'DEWASA' : '', ukuran: teks_(b.ukuran, 20), setelan: b.setelan ? 'YA' : '', keterangan: teks_(b.keterangan, 200)
     };
+    // Penanda warna: satu huruf per kolom, o = tanpa warna. Tampilan lama yang belum mengirimnya tidak menghapus warna
+    if (b.warna !== undefined) isi.warna = /^[okhbmju]{6}$/.test(b.warna) && b.warna !== 'oooooo' ? b.warna : '';
     if (!isi.nama_pemesan && !isi.nama_punggung && !isi.nomor_punggung && !isi.ukuran && !isi.keterangan) return;
     isi.ukuran = cocokUkuran_(p.size_chart_id, isi.kelompok, isi.ukuran) || isi.ukuran;
     let id = String(b.id || '');

@@ -16,7 +16,7 @@ const Blok = {
   lepas() { if (Blok.t) $$('.dipilih', Blok.t).forEach(x => x.classList.remove('dipilih')); Blok.t = Blok.a = Blok.b = null; Blok.seret = false; },
   aktif() { return Blok.t?.isConnected ? Blok.t : null; },
   isi(judul = false) {
-    const { r1, r2, c1, c2 } = Blok.batas(), ambil = r => [...Blok.t.rows[r].cells].slice(c1, c2 + 1).map(x => x.textContent.trim()), hasil = [];
+    const { r1, r2, c1, c2 } = Blok.batas(), hasil = [], ambil = r => { const s = [...Blok.t.rows[r].cells].slice(c1, c2 + 1); return Object.assign(s.map(x => x.textContent.trim()), { warna: s.map(x => x.dataset.w) }); };
     if (judul && r1 > 0) hasil.push(ambil(0));
     for (let r = r1; r <= r2; r++) hasil.push(ambil(r));
     return hasil;
