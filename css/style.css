@@ -306,3 +306,22 @@ button.kartu-desain:hover img { scale: 1.04; }
 @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
 @media (pointer: fine) { .tombol { min-height: 40px; padding: 7px 16px; } .tombol.besar { min-height: 46px; } .tombol.kecil { min-height: 34px; } .isian input, .isian select, .cari input, .pilihan span, .ubah-status button, .keping button { min-height: 40px; } .isian input, .isian select, .isian textarea { padding-block: 8px; } .grid td input, .grid td select { height: 38px; } .grid.baca td { padding-block: 7px; } .tabel th, .tabel td { padding-block: 9px; } }
 @media (max-width: 719px) { .hero-hias g[stroke] { display: none; } }
+
+/* ---------- desain player dan kiper ---------- */
+.desain-dua { display: grid; gap: 12px; min-width: 0; } .desain-dua.kiper { grid-template-columns: 1fr 1fr; } .desain-dua figure { position: relative; min-width: 0; } .desain-dua figcaption { text-align: center; font-size: .8572rem; font-weight: 500; color: var(--redup); margin-top: 6px; }
+.desain-dua .desain-kotak { width: 100%; } .tambah-kiper { display: grid; place-content: center; justify-items: center; gap: 6px; border: 1px dashed #CDBFBF; background: none; box-shadow: none; color: var(--redup); font-weight: 500; } .tambah-kiper:hover { border-color: var(--merah); color: var(--merah-tua); }
+.unggah-dua { gap: 12px; margin-top: 14px; } .unggah-dua .unggah { margin: 0; min-width: 0; }
+@media (min-width: 720px) { .tim-kepala:has(.desain-dua.kiper) { grid-template-columns: 480px 1fr; } .admin-tim:has(.desain-dua.kiper) { grid-template-columns: 360px 1fr; } }
+@media (max-width: 719px) { .desain-dua.kiper .desain-kotak { height: 170px; } }
+
+/* ---------- proses simpan ---------- */
+#proses { position: fixed; z-index: 55; left: 50%; top: calc(var(--kepala) + 10px); transform: translate(-50%, -16px); display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 12px; background: #fff; box-shadow: 0 8px 28px rgb(40 0 2 / .2); font-weight: 500; opacity: 0; visibility: hidden; transition: opacity .18s, transform .18s, visibility .18s; }
+#proses.tampil { opacity: 1; visibility: visible; transform: translate(-50%, 0); } #proses.beres { color: var(--hijau); } #proses.gagal { background: var(--kuning-lembut); color: var(--kuning); } #proses b, #proses small { display: block; } #proses small { color: inherit; }
+#proses button { flex: none; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--kuning); color: #fff; font-weight: 600; } #proses .polos { background: none; color: inherit; padding: 0 4px; text-decoration: underline; }
+.putar.kecil { width: 16px; height: 16px; border-width: 2px; border-color: #EBDADB; border-top-color: var(--merah); flex: none; } .berhasil-ikon.tunggu { background: var(--merah-lembut); } .tunggu .putar { border-color: #F3C6C8; border-top-color: var(--merah); }
+
+/* ---------- biaya tambahan dan harga default ---------- */
+.nama-biaya { display: flex; gap: 4px; align-items: center; } .nama-biaya input { flex: 1; min-width: 0; min-height: 40px; padding: 7px 12px; border: 1px solid #CFC4C4; border-radius: var(--r1); background: #fff; font-weight: 500; }
+.keping.biaya { flex-wrap: wrap; margin: 0 0 18px; padding: 0; } .keping.biaya button { display: inline-flex; align-items: center; gap: 6px; border-style: dashed; } .keping.biaya button[hidden] { display: none; }
+.biaya-lipat { margin-bottom: 14px; } .biaya-lipat summary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--merah-tua); font-weight: 500; cursor: pointer; list-style: none; } .biaya-lipat summary::-webkit-details-marker { display: none; }
+.tautan-harga { color: inherit; text-decoration: none; padding: 10px 16px; gap: 14px; } .tautan-harga > .ikon:first-child { color: var(--merah); } .tautan-harga:hover { box-shadow: 0 0 0 2px var(--merah); } .daftar-harga.tambahan { margin-top: 22px; } .daftar-harga th:last-child, .daftar-harga td:last-child { width: 56px; } .daftar-harga th:first-child { width: 26%; }

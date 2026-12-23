@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 3; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 4; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -20,7 +20,8 @@ const SKEMA = {
     'desain_file_id', 'vendor_id', 'size_chart_id', 'kategori_harga_id', '#harga_jual_default', '#harga_modal_default', 'status',
     'terkunci', 'token_pj', 'token_sublim', 'sumber', '#revisi', 'dibuat_pada', 'diperbarui_pada',
     'tgl_masuk_vendor', 'tgl_selesai_vendor', '#nilai_vendor',
-    'daftar_harga', 'tambahan', 'cepat', 'cepat_per', 'cepat_jual', 'cepat_modal'],
+    'daftar_harga', 'tambahan', 'cepat', 'cepat_per', 'cepat_jual', 'cepat_modal',
+    'kiper_sumber', 'kiper_katalog_id', 'kiper_file_id'],
   Pemain: ['id', 'pesanan_id', '#urutan', 'nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'setelan', 'keterangan',
     'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas',
     'tambahan_khusus', 'harga_manual'],
@@ -50,7 +51,7 @@ function doPost(e) {
     if (!rute) return kirim_(gagal_('Aksi tidak dikenal.'));
     if (rute.admin && !sesiSah_(p.token)) return kirim_(gagal_('Sesi berakhir. Silakan masuk lagi.', 'AUTH'));
     const data = p.data || {};
-    return kirim_(rute.tulis ? denganKunci_(function () { return rute.fn(data); }) : rute.fn(data));
+    return kirim_(rute.tulis ? denganKunci_(function () { return sekali_(p.nonce, function () { return rute.fn(data); }); }) : rute.fn(data));
   } catch (err) {
     if (err && err.ramah) return kirim_(gagal_(err.message, err.kode));
     console.error(err && err.stack ? err.stack : String(err));
@@ -97,6 +98,15 @@ function gagal_(message, code) { return { success: false, message: message, code
 function tolak_(pesan, kode) { const e = new Error(pesan); e.ramah = true; e.kode = kode || ''; throw e; }
 function kirim_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
+/** Simpanan yang dikirim ulang karena internet putus tidak dijalankan dua kali. */
+function sekali_(nonce, fn) {
+  if (!/^[\w-]{16,64}$/.test(String(nonce || ''))) return fn();
+  const c = CacheService.getScriptCache(), kunci = 'opr_' + nonce;
+  if (c.get(kunci)) return gagal_('Perubahan ini sudah tersimpan.', 'SUDAH');
+  const r = fn();
+  if (r.success) c.put(kunci, '1', 21600);
+  return r;
+}
 function denganKunci_(fn) {
   const kunci = LockService.getScriptLock();
   if (!kunci.tryLock(20000)) tolak_('Server sedang sibuk. Coba lagi sebentar.', 'BUSY');
@@ -132,13 +142,34 @@ function siapkanLembar_(ss) {
     sh.setFrozenRows(1);
   });
 }
-/** Isi awal daftar harga. Harga jual kategori lama dipakai sebagai harga Setelan. */
+// Harga modal awal per vendor: [item, vendor, harga]. Sengaja kosong di sini karena kode ini publik.
+const HARGA_AWAL = [];
+
+/** Empat harga jersey per tim. Harga Setelan/Atasan versi lama disalin ke dewasa dan anak. */
 function isiHarga_() {
-  if (baca_('ItemHarga').length) return;
-  const lama = baca_('KategoriHarga').filter(function (k) { return k.aktif === 'YA' && k.harga_jual; })[0];
-  if (lama) tulisSemua_('HargaItem', [{ item_id: 'setelan', untuk: 'JUAL', harga: lama.harga_jual }]);
-  tulisSemua_('ItemHarga', [['setelan', 'Setelan', 'DASAR'], ['atasan', 'Atasan saja', 'DASAR'], ['kerahpolo', 'Kerah polo', 'TAMBAHAN'], ['embos', 'Embos', 'TAMBAHAN'], ['lenganpanjang', 'Lengan panjang', 'TAMBAHAN']]
-    .map(function (x, i) { return { id: x[0], nama: x[1], jenis: x[2], urutan: i + 1, aktif: 'YA' }; }));
+  const item = baca_('ItemHarga');
+  if (item.some(function (x) { return x.id === 'setelandewasa'; })) return;
+  const harga = {}, taruh = function (id, untuk, n) { harga[id + '|' + untuk] = { item_id: id, untuk: untuk, harga: n }; };
+  if (!item.length) {
+    const lama = baca_('KategoriHarga').filter(function (k) { return k.aktif === 'YA' && k.harga_jual; })[0];
+    if (lama) ['setelandewasa', 'setelananak'].forEach(function (id) { taruh(id, 'JUAL', lama.harga_jual); });
+  }
+  baca_('HargaItem').forEach(function (h) {
+    if (h.item_id === 'setelan' || h.item_id === 'atasan') ['dewasa', 'anak'].forEach(function (k) { taruh(h.item_id + k, h.untuk, h.harga); });
+    else taruh(h.item_id, h.untuk, h.harga);
+  });
+  HARGA_AWAL.forEach(function (x) { taruh(x[0], x[1], x[2]); });
+  const berharga = function (id) { return Object.keys(harga).some(function (k) { return k.indexOf(id + '|') === 0; }); };
+  const kerah = item.filter(function (x) { return x.id === 'kerahpolo'; })[0] || { id: 'kerahpolo', nama: 'Kerah', jenis: 'TAMBAHAN', aktif: 'YA' };
+  if (kerah.nama === 'Kerah polo') kerah.nama = 'Kerah';
+  // Embos sudah termasuk harga jersey. Tambahan bawaan yang belum pernah diberi harga tidak dibawa
+  const lain = item.filter(function (x) { return x.jenis !== 'DASAR' && x.id !== 'kerahpolo' && (['embos', 'lenganpanjang'].indexOf(x.id) < 0 || berharga(x.id)); });
+  const dasar = [['setelandewasa', 'Full set dewasa'], ['setelananak', 'Full set anak'], ['atasandewasa', 'Jersey only dewasa'], ['atasananak', 'Jersey only anak']]
+    .map(function (x) { return { id: x[0], nama: x[1], jenis: 'DASAR', aktif: 'YA' }; });
+  const semua = dasar.concat([kerah], lain);
+  semua.forEach(function (x, i) { x.urutan = i + 1; });
+  tulisSemua_('HargaItem', Object.keys(harga).map(function (k) { return harga[k]; }));
+  tulisSemua_('ItemHarga', semua);
 }
 function kolom_(nama) { return SKEMA[nama].map(function (k) { return k.replace('#', ''); }); }
 
@@ -256,13 +287,22 @@ function isiFile_(fileId) {
   const b = DriveApp.getFileById(fileId).getBlob();
   return { mime: b.getContentType(), nama: b.getName(), b64: Utilities.base64Encode(b.getBytes()) };
 }
+// Tiap tim punya desain player, dan desain kiper bila ada
+const KOLOM_DESAIN = { player: ['desain_sumber', 'katalog_id', 'desain_file_id'], kiper: ['kiper_sumber', 'kiper_katalog_id', 'kiper_file_id'] };
 /** Desain untuk ditampilkan: katalog memakai ID gambar publik, unggahan cukup ditandai. */
-function infoDesain_(p) {
-  if (p.desain_sumber === 'KATALOG') {
-    const k = cari_('Katalog', p.katalog_id);
-    return k ? { sumber: 'KATALOG', nama: k.nama, file_id: k.file_id } : { sumber: '' };
+function infoDesain_(p, siapa) {
+  const k = KOLOM_DESAIN[siapa || 'player'];
+  if (p[k[0]] === 'KATALOG') {
+    const x = cari_('Katalog', p[k[1]]);
+    return x ? { sumber: 'KATALOG', nama: x.nama, file_id: x.file_id } : { sumber: '' };
   }
-  return p.desain_file_id ? { sumber: 'UPLOAD', nama: 'Desain dari pemesan' } : { sumber: '' };
+  return p[k[2]] ? { sumber: 'UPLOAD', nama: 'Desain dari pemesan' } : { sumber: '' };
+}
+function berkasDesain_(p, kiper) {
+  const id = p[KOLOM_DESAIN[kiper ? 'kiper' : 'player'][2]];
+  if (!id) tolak_('Desain belum tersedia.');
+  const f = isiFile_(id);
+  return ok_({ mime: f.mime, b64: f.b64 });
 }
 
 // ============================================================
@@ -295,13 +335,19 @@ function pesananKosong_(o) {
   return dasar;
 }
 function pasangDesain_(o, d) {
-  if (d.katalog_id) {
-    const k = cari_('Katalog', String(d.katalog_id));
+  pasangSatu_(o, 'player', d.katalog_id, d.file);
+  if (d.kiper_hapus) KOLOM_DESAIN.kiper.forEach(function (k) { o[k] = ''; });
+  else pasangSatu_(o, 'kiper', d.kiper_katalog_id, d.kiper_file);
+}
+function pasangSatu_(o, siapa, katalogId, file) {
+  const kol = KOLOM_DESAIN[siapa];
+  if (katalogId) {
+    const k = cari_('Katalog', String(katalogId));
     if (!k || k.aktif !== 'YA') tolak_('Desain yang dipilih sudah tidak tersedia. Pilih desain lain.');
-    o.desain_sumber = 'KATALOG'; o.katalog_id = k.id; o.desain_file_id = '';
-  } else if (d.file) {
-    o.desain_file_id = simpanFile_(d.file, 'FOLDER_DESAIN', o.nama_tim + ' - ' + hariIni_(), true).getId();
-    o.desain_sumber = 'UPLOAD'; o.katalog_id = '';
+    o[kol[0]] = 'KATALOG'; o[kol[1]] = k.id; o[kol[2]] = '';
+  } else if (file) {
+    o[kol[2]] = simpanFile_(file, 'FOLDER_DESAIN', o.nama_tim + (siapa === 'kiper' ? ' - Kiper' : '') + ' - ' + hariIni_(), true).getId();
+    o[kol[0]] = 'UPLOAD'; o[kol[1]] = '';
   }
 }
 
@@ -316,7 +362,7 @@ function publikPesan_(d) {
     const jam = 'laju_' + Utilities.formatDate(new Date(), ZONA, 'yyyyMMddHH'), n = Number(c.get(jam) || 0);
     if (n >= 20) tolak_('Pesanan yang masuk sedang sangat banyak. Coba lagi satu jam lagi.');
     const o = dataTim_(d, true);
-    pasangDesain_(o, { file: d.file });
+    pasangDesain_(o, { file: d.file, kiper_file: d.kiper_file });
     o.sumber = 'PUBLIK';
     const p = tambah_('Pesanan', pesananKosong_(o));
     c.put(jam, String(n + 1), 3700);
@@ -334,7 +380,7 @@ function emailPesanan_(p) {
     if (!ke) return;
     const esc = function (s) { return String(s || '-').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     const baris = [['Kode', p.kode], ['Nama tim', p.nama_tim], ['Penanggung jawab', p.pj_nama], ['WhatsApp', p.pj_wa],
-      ['Perkiraan jumlah', p.perkiraan_jumlah || '-'], ['Desain', infoDesain_(p).nama], ['Catatan', p.catatan]];
+      ['Perkiraan jumlah', p.perkiraan_jumlah || '-'], ['Desain player', infoDesain_(p).nama], ['Desain kiper', infoDesain_(p, 'kiper').nama], ['Catatan', p.catatan]];
     const url = prop_('FRONTEND_URL');
     const html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;border:1px solid #eadfdf;border-radius:14px;overflow:hidden">'
       + '<div style="background:#E5181F;padding:20px 24px;color:#fff;font-size:20px;font-weight:bold;font-style:italic">HLPRO JERSEY</div><div style="padding:22px 24px">'
@@ -366,7 +412,7 @@ function kolomPemain_(x, tambahan) {
 function pjData_(p) {
   return {
     kode: p.kode, nama_tim: p.nama_tim, pj_nama: p.pj_nama, status: p.status, terkunci: p.terkunci === 'YA', revisi: p.revisi,
-    desain: infoDesain_(p), chart: chartDetail_(p.size_chart_id), toleransi: (cari_('SizeChart', p.size_chart_id) || {}).toleransi || '',
+    desain: infoDesain_(p), desain_kiper: infoDesain_(p, 'kiper'), chart: chartDetail_(p.size_chart_id), toleransi: (cari_('SizeChart', p.size_chart_id) || {}).toleransi || '',
     pemain: pemainDari_(p.id).map(function (x) { const o = kolomPemain_(x, ['id']); o.lunas = x.lunas === 'YA'; return o; })
   };
 }
@@ -381,23 +427,15 @@ function pjSimpan_(d) {
 function sublimAmbil_(d) {
   const p = pesananToken_(d.t, 'sublim');
   return ok_({
-    kode: p.kode, nama_tim: p.nama_tim, terkunci: p.terkunci === 'YA', desain: infoDesain_(p),
+    kode: p.kode, nama_tim: p.nama_tim, terkunci: p.terkunci === 'YA', desain: infoDesain_(p), desain_kiper: infoDesain_(p, 'kiper'),
     urutan_ukuran: chartDetail_(p.size_chart_id).map(function (x) { return { kelompok: x.kelompok, ukuran: x.ukuran }; }),
     pemain: pemainDari_(p.id).map(function (x) { return kolomPemain_(x); })
   });
 }
 function desainUnduh_(d) {
-  const p = pesananToken_(d.t, d.jenis === 'sublim' ? 'sublim' : 'pj');
-  if (p.desain_sumber !== 'UPLOAD' || !p.desain_file_id) tolak_('Desain belum tersedia.');
-  const f = isiFile_(p.desain_file_id);
-  return ok_({ mime: f.mime, b64: f.b64 });
+  return berkasDesain_(pesananToken_(d.t, d.jenis === 'sublim' ? 'sublim' : 'pj'), d.kiper);
 }
-function adminDesain_(d) {
-  const p = pesananWajib_(d.id);
-  if (!p.desain_file_id) tolak_('Desain belum tersedia.');
-  const f = isiFile_(p.desain_file_id);
-  return ok_({ mime: f.mime, b64: f.b64 });
-}
+function adminDesain_(d) { return berkasDesain_(pesananWajib_(d.id), d.kiper); }
 
 /** Simpan daftar pemain satu pesanan. Harga dan status lunas selalu diambil dari server. */
 function simpanPemain_(p, baris, olehAdmin) {
@@ -521,7 +559,8 @@ function pasangProduksi_(p, d) {
 }
 function pesananBuat_(d) {
   const o = dataTim_(d, false);
-  const p = pesananKosong_(o);
+  const p = pesananKosong_(o), idKlien = String(d.id_baru || '');
+  if (/^[a-z0-9]{8,32}$/i.test(idKlien) && !cari_('Pesanan', idKlien)) p.id = idKlien; // halaman sudah dibuka sebelum server menjawab
   pasangProduksi_(p, d);
   pasangHarga_(p, d);
   pasangDesain_(p, d);
@@ -559,7 +598,11 @@ function pesananUbah_(d) {
     }
     const daftar = daftarHarga_(p);
     if (daftar && p.vendor_id !== vendorLama) {
-      Object.keys(daftar).forEach(function (id) { daftar[id].m = hargaItem_(id, p.vendor_id); });
+      Object.keys(daftar).forEach(function (id) { 
+        const h = hargaItem_(id, p.vendor_id);
+        // Biaya yang ditulis sendiri di pesanan ini tidak punya harga default, jadi angkanya dipertahankan
+        if (daftar[id].d || cari_('ItemHarga', id)) daftar[id].m = h === null && (id === 'setelan' || id === 'atasan') ? hargaItem_(id + 'dewasa', p.vendor_id) : h;
+      });
       p.daftar_harga = JSON.stringify(daftar);
       hitungUlang_(p);
       const khusus = pemainDari_(p.id).filter(function (x) { return x.harga_manual === 'YA'; }).length;
@@ -632,21 +675,35 @@ function hargaItem_(item, untuk) {
 function idTambahan_(daftar, ids) {
   return (Array.isArray(ids) ? ids : []).map(String).filter(function (id, i, a) { return daftar[id] && !daftar[id].d && a.indexOf(id) === i; });
 }
-/** Pasang harga tim dari formulir. Item yang tidak dikirim memakai daftar harga di Pengaturan. */
+/**
+ * Pasang harga tim dari formulir. Item yang tidak dikirim memakai harga default di Pengaturan.
+ * Biaya tambahan yang ditulis sendiri hanya hidup di pesanan ini.
+ */
 function pasangHarga_(p, d) {
   const lama = daftarHarga_(p) || {}, masuk = d.harga || {}, daftar = {};
   baca_('ItemHarga').slice().sort(function (a, b) { return a.urutan - b.urutan; }).forEach(function (i) {
-    if (i.aktif === 'YA' || lama[i.id]) daftar[i.id] = { n: i.nama, d: i.jenis === 'DASAR' ? 1 : 0, j: hargaItem_(i.id, 'JUAL'), m: hargaItem_(i.id, p.vendor_id) };
+    if (i.aktif === 'YA') daftar[i.id] = { n: i.nama, d: i.jenis === 'DASAR' ? 1 : 0, j: hargaItem_(i.id, 'JUAL'), m: hargaItem_(i.id, p.vendor_id) };
   });
-  Object.keys(daftar).forEach(function (id) { if (masuk[id]) { daftar[id].j = uangKosong_(masuk[id].j); daftar[id].m = uangKosong_(masuk[id].m); } });
+  Object.keys(lama).forEach(function (id) { if (!lama[id].d && !daftar[id]) daftar[id] = lama[id]; });
+  Object.keys(masuk).slice(0, 60).forEach(function (id) {
+    const b = masuk[id] || {}, nama = teks_(b.n, 40);
+    if (!daftar[id]) { if (!nama || !/^[a-z0-9]{4,32}$/i.test(id)) return; daftar[id] = { n: nama, d: 0 }; }
+    if (!daftar[id].d && nama) daftar[id].n = nama;
+    daftar[id].j = uangKosong_(b.j); daftar[id].m = uangKosong_(b.m);
+  });
   p.daftar_harga = JSON.stringify(daftar);
   p.tambahan = idTambahan_(daftar, d.tambahan).join(',');
+}
+/** Full set atau jersey only, anak atau dewasa. Pesanan lama hanya mengenal setelan dan atasan. */
+function idDasar_(daftar, x) {
+  const jenis = x.setelan === 'YA' ? 'setelan' : 'atasan', id = jenis + (x.kelompok === 'ANAK' ? 'anak' : 'dewasa');
+  return daftar[id] ? id : jenis;
 }
 function hitungHarga_(p, daftar, x) {
   if (x.harga_manual === 'YA') return;
   const khusus = x.tambahan_khusus || '', ids = khusus === 'TANPA' ? '' : khusus || p.tambahan || '';
   x.harga_jual = 0; x.harga_modal = 0;
-  [x.setelan === 'YA' ? 'setelan' : 'atasan'].concat(ids.split(',')).forEach(function (id) {
+  [idDasar_(daftar, x)].concat(ids.split(',')).forEach(function (id) {
     if (daftar[id]) { x.harga_jual += daftar[id].j || 0; x.harga_modal += daftar[id].m || 0; }
   });
 }

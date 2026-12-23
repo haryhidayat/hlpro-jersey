@@ -4,20 +4,20 @@
 const SESI = 'hlpro_sesi', CACHE = 'hlpro_admin';
 const Api = {
   get siap() { return !/GANTI_|XXXX/.test(window.HLPRO_CONFIG.GAS_URL); },
-  async panggil(action, data = {}, token) {
+  async panggil(action, data = {}, token, nonce) {
     if (!Api.siap) throw Object.assign(new Error('Website belum tersambung ke server. Isi GAS_URL di js/config.js.'), { kode: 'CONFIG' });
     let res;
     const henti = new AbortController(), t = setTimeout(() => henti.abort(), 60000);
     try {
       // text/plain wajib: application/json memicu preflight yang ditolak Apps Script
-      const r = await fetch(window.HLPRO_CONFIG.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, data, token }), signal: henti.signal });
+      const r = await fetch(window.HLPRO_CONFIG.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, data, token, nonce }), signal: henti.signal });
       res = await r.json();
     } catch { throw Object.assign(new Error('Tidak bisa terhubung ke server. Periksa internet lalu coba lagi.'), { kode: 'JARINGAN' }); } finally { clearTimeout(t); }
     if (!res.success) throw Object.assign(new Error(res.message || 'Terjadi kesalahan.'), { kode: res.code, data: res.data });
     return res;
   },
-  async admin(action, data) {
-    try { return await Api.panggil(action, data, localStorage.getItem(SESI)); } catch (e) {
+  async admin(action, data, nonce) {
+    try { return await Api.panggil(action, data, localStorage.getItem(SESI), nonce); } catch (e) {
       if (e.kode === 'AUTH') keluarAdmin();
       throw e;
     }

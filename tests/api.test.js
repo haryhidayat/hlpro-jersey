@@ -5,7 +5,7 @@ const TIM = { nama_tim: 'Garuda FC', pj_nama: 'Budi', pj_wa: '0812-3456-7890', f
 function siap() {
   const g = buat(); g.jalankan('setupAppEnvironment()');
   const sandi = g.log.find(l => l.startsWith('KATA SANDI')).split(': ')[1], token = g.api('auth.masuk', { sandi }).data.token;
-  const adm = (a, d) => g.api(a, d, token), boot = () => adm('admin.boot').data, hrg = (j, m) => ({ setelan: { j, m }, atasan: { j: j - 50000, m: m - 40000 }, kerahpolo: { j: 15000, m: 10000 }, embos: { j: 20000, m: 12000 } });
+  const adm = (a, d) => g.api(a, d, token), boot = () => adm('admin.boot').data, hrg = (j, m) => ({ setelandewasa: { j, m }, setelananak: { j: j - 20000, m: m - 20000 }, atasandewasa: { j: j - 50000, m: m - 40000 }, atasananak: { j: j - 70000, m: m - 60000 }, kerahpolo: { j: 15000, m: 10000 }, bordir01: { n: 'Bordir', j: 20000, m: 12000 } });
   const setuju = (id, v = 'vendorxraparel', jual = 200000, modal = 150000, tambahan = []) => adm('pesanan.setujui', { id, vendor_id: v, harga: hrg(jual, modal), tambahan });
   const pesan = (x = {}) => { const r = g.api('publik.pesan', { ...TIM, nonce: 'n'.repeat(20) + Math.random().toString(36).slice(2, 10), ...x }); assert.ok(r.success, r.message); return boot().pesanan.find(p => p.kode === r.data.kode); };
   return { g, sandi, token, adm, boot, hrg, setuju, pesan };
@@ -56,27 +56,27 @@ test('tanggal vendor terisi otomatis, bisa dibetulkan, dan divalidasi', () => {
 test('spreadsheet versi lama ditambah kolom tanpa mengubah data', () => {
   const { g, pesan, boot } = siap(), p = pesan(), sh = g.buku.ss1.getSheetByName('Pesanan');
   sh.d.forEach(b => b.splice(24)); sh.f.forEach(b => b.splice(24)); sh.kolom = 26; sh.d[1][5] = '2027-02-01'; delete g.props.SKEMA_VERSI;
-  const q = boot().pesanan[0]; assert.equal(q.kode, p.kode); assert.equal(q.dibuat_pada, p.dibuat_pada); assert.equal(q.tgl_masuk_vendor, ''); assert.equal(sh.kolom, 33); assert.equal(sh.d[0][32], 'cepat_modal');
+  const q = boot().pesanan[0]; assert.equal(q.kode, p.kode); assert.equal(q.dibuat_pada, p.dibuat_pada); assert.equal(q.tgl_masuk_vendor, ''); assert.equal(sh.kolom, 36); assert.equal(sh.d[0][32], 'cepat_modal');
   assert.ok(pesan().kode !== p.kode); assert.equal(boot().pesanan[0].tgl_dipakai, '2027-02-01');
 });
 test('harga dasar + tambahan, pemain berbeda, dan harga khusus', () => {
-  const { g, adm, pesan, setuju, boot, hrg } = siap(), p = pesan(); setuju(p.id, 'vendorxraparel', 185000, 130000, ['kerahpolo', 'kerahpolo', 'ngawur', 'setelan']);
+  const { g, adm, pesan, setuju, boot, hrg } = siap(), p = pesan(); setuju(p.id, 'vendorxraparel', 185000, 130000, ['kerahpolo', 'kerahpolo', 'ngawur', 'setelandewasa']);
   const simpan = (rev, ...pm) => { const r = g.api('pj.simpan', { t: p.token_pj, revisi: rev, pemain: pm }); assert.ok(r.success, r.message); }, uang = () => boot().pemain.map(x => [x.harga_jual, x.harga_modal]);
   simpan(1, orang(1), orang(2, { setelan: false }), orang(3)); assert.deepEqual(uang(), [[200000, 140000], [150000, 100000], [200000, 140000]]);
-  adm('harga.pemain', { pemain_id: 'pemain0001', mode: 'BEDA', tambahan: ['kerahpolo', 'embos'] }); adm('harga.pemain', { pemain_id: 'pemain0002', mode: 'BEDA', tambahan: [] });
+  adm('harga.pemain', { pemain_id: 'pemain0001', mode: 'BEDA', tambahan: ['kerahpolo', 'bordir01'] }); adm('harga.pemain', { pemain_id: 'pemain0002', mode: 'BEDA', tambahan: [] });
   assert.ok(!adm('harga.pemain', { pemain_id: 'pemain0003', mode: 'MANUAL', harga_jual: 1000, harga_modal: '' }).success); adm('harga.pemain', { pemain_id: 'pemain0003', mode: 'MANUAL', harga_jual: 0, harga_modal: 99000 });
   assert.deepEqual(uang(), [[220000, 152000], [135000, 90000], [0, 99000]]);
   simpan(2, orang(1, { setelan: false }), orang(2), orang(3, { setelan: false })); assert.deepEqual(uang(), [[170000, 112000], [185000, 130000], [0, 99000]]);
-  adm('harga.simpan', { id: p.id, harga: hrg(190000, 130000), tambahan: ['embos'] }); assert.deepEqual(uang(), [[175000, 112000], [190000, 130000], [0, 99000]]);
+  adm('harga.simpan', { id: p.id, harga: hrg(190000, 130000), tambahan: ['bordir01'] }); assert.deepEqual(uang(), [[175000, 112000], [190000, 130000], [0, 99000]]);
   adm('harga.pemain', { pemain_id: 'pemain0003', mode: 'IKUT' }); assert.deepEqual(uang()[2], [160000, 102000]);
 });
 test('mengubah daftar harga tidak mengubah pesanan lama; ganti vendor memakai modal vendor baru', () => {
-  const { g, adm, pesan, boot } = siap(), baris = (j, x, l) => [{ id: 'setelan', nama: 'Setelan', harga: { JUAL: j, vendorxraparel: x, vendorlosco: l } }], p = pesan();
+  const { g, adm, pesan, boot } = siap(), baris = (j, x, l) => [{ id: 'setelandewasa', nama: 'Full set dewasa', harga: { JUAL: j, vendorxraparel: x, vendorlosco: l } }], p = pesan();
   assert.ok(adm('harga.daftar', { baris: baris(185000, 130000, '') }).success); adm('pesanan.setujui', { id: p.id, vendor_id: 'vendorxraparel' }); g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(1)] });
   adm('harga.daftar', { baris: baris(250000, 170000, 125000) }); assert.deepEqual([boot().pemain[0].harga_jual, boot().pemain[0].harga_modal], [185000, 130000]);
   const r = adm('pesanan.ubah', { ...TIM, file: undefined, id: p.id, vendor_id: 'vendorlosco' }); assert.deepEqual([r.data.pemain[0].harga_jual, r.data.pemain[0].harga_modal], [185000, 125000]);
   let q = adm('harga.daftar', { baris: [{ id: 'itembaru01', nama: 'Bordir', aktif: true, harga: { JUAL: 0 } }, ...baris(1, '', '')] }).data; assert.equal(q.item.find(i => i.id === 'itembaru01').jenis, 'TAMBAHAN');
-  assert.deepEqual(q.hargaItem.map(h => [h.item_id, h.untuk, h.harga]).sort(), [['itembaru01', 'JUAL', 0], ['setelan', 'JUAL', 1]]);
+  assert.deepEqual(q.hargaItem.map(h => [h.item_id, h.untuk, h.harga]).sort(), [['itembaru01', 'JUAL', 0], ['setelandewasa', 'JUAL', 1]]);
   assert.match(adm('harga.daftar', { baris: [{ id: 'itembaru02', nama: 'bordir', aktif: true }] }).message, /dua kali/); assert.equal(boot().item.length, 6);
 });
 test('percepatan ikut tagihan tim, per pesanan atau per jersey', () => {
@@ -92,7 +92,38 @@ test('pesanan dari versi 2: harga lama tetap, lalu bisa pindah ke daftar harga',
   ps.d.forEach(b => b.splice(27)); ps.f.forEach(b => b.splice(27)); pm.d.forEach(b => b.splice(16)); pm.f.forEach(b => b.splice(16));
   pm.d[1][11] = 180000; pm.d[1][12] = 120000; pm.d[2][11] = 210000; pm.d[2][12] = 120000;
   buku.getSheetByName('ItemHarga').d.splice(1); buku.getSheetByName('HargaItem').d.splice(1); buku.getSheetByName('KategoriHarga').d.push(['kat1', 'Fullset', 195000, 'YA']); delete g.props.SKEMA_VERSI;
-  const b = boot(); assert.deepEqual(b.hargaItem, [{ item_id: 'setelan', untuk: 'JUAL', harga: 195000 }]); assert.deepEqual(b.pemain.map(x => x.harga_jual), [180000, 210000]);
+  const b = boot(); assert.deepEqual(b.hargaItem, ['setelandewasa', 'setelananak'].map(i => ({ item_id: i, untuk: 'JUAL', harga: 195000 }))); assert.deepEqual(b.pemain.map(x => x.harga_jual), [180000, 210000]);
   g.api('pj.simpan', { t: p.token_pj, revisi: 2, pemain: [orang(1), orang(2), orang(3)] }); assert.deepEqual(boot().pemain.map(x => x.harga_jual), [180000, 210000, 180000]);
   adm('harga.simpan', { id: p.id, harga: hrg(190000, 130000) }); assert.deepEqual(boot().pemain.map(x => x.harga_jual), [190000, 210000, 190000]);
+});
+test('empat harga jersey: anak dan dewasa, full set dan jersey only', () => {
+  const { g, pesan, setuju, boot } = siap(), p = pesan(); setuju(p.id, 'vendorlosco', 200000, 150000, ['kerahpolo']);
+  g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(1), orang(2, { kelompok: 'ANAK' }), orang(3, { setelan: false }), orang(4, { kelompok: 'ANAK', setelan: false })] });
+  assert.deepEqual(boot().pemain.map(x => [x.harga_jual, x.harga_modal]), [[215000, 160000], [195000, 140000], [165000, 120000], [145000, 100000]]);
+});
+test('dari versi 3: harga disalin ke dewasa dan anak, pesanan lama tetap memakai harganya', () => {
+  const { g, pesan, setuju, boot, adm } = siap(), p = pesan(); setuju(p.id); const b = g.buku.ss1, ps = b.getSheetByName('Pesanan'), it = b.getSheetByName('ItemHarga'), hi = b.getSheetByName('HargaItem');
+  ps.d[1][27] = JSON.stringify({ setelan: { n: 'Setelan', d: 1, j: 1000, m: 700 }, atasan: { n: 'Atasan saja', d: 1, j: 500, m: 300 } }); ps.d.forEach(x => x.splice(33)); ps.f.forEach(x => x.splice(33));
+  it.d.splice(1); it.d.push(['setelan', 'Setelan', 'DASAR', 1, 'YA'], ['atasan', 'Atasan saja', 'DASAR', 2, 'YA'], ['kerahpolo', 'Kerah polo', 'TAMBAHAN', 3, 'YA'], ['embos', 'Embos', 'TAMBAHAN', 4, 'YA'], ['punyaku1', 'Bordir', 'TAMBAHAN', 5, 'YA']);
+  hi.d.splice(1); hi.d.push(['setelan', 'JUAL', 185000], ['setelan', 'vendorlosco', 1], ['punyaku1', 'JUAL', 9000]); g.props.SKEMA_VERSI = '3';
+  const q = boot(); assert.deepEqual(q.item.map(i => i.nama), ['Full set dewasa', 'Full set anak', 'Jersey only dewasa', 'Jersey only anak', 'Kerah', 'Bordir']);
+  assert.equal(q.hargaItem.find(h => h.item_id === 'setelananak' && h.untuk === 'JUAL').harga, 185000); assert.equal(q.hargaItem.length, 5);
+  g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(1, { kelompok: 'ANAK' }), orang(2, { setelan: false })] }); assert.deepEqual(boot().pemain.map(x => x.harga_jual), [1000, 500]);
+  assert.equal(adm('pesanan.ubah', { ...TIM, file: undefined, id: p.id, vendor_id: 'vendorlosco' }).data.pemain[0].harga_modal, 1);
+});
+test('biaya tambahan sendiri bertahan saat vendor diganti', () => {
+  const { g, adm, pesan, setuju } = siap(), p = pesan(); setuju(p.id, 'vendorxraparel', 200000, 150000, ['bordir01']); g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(1)] });
+  const d = JSON.parse(adm('pesanan.ubah', { ...TIM, file: undefined, id: p.id, vendor_id: 'vendorlosco' }).data.pesanan.daftar_harga); assert.deepEqual([d.bordir01.n, d.bordir01.m, d.setelandewasa.m], ['Bordir', 12000, null]);
+});
+test('desain kiper opsional, bisa diunduh lewat link dan dihapus', () => {
+  const { g, adm, pesan, setuju } = siap(), a = pesan(), p = pesan({ kiper_file: TIM.file }); setuju(a.id); setuju(p.id);
+  assert.equal(g.api('pj.ambil', { t: a.token_pj }).data.desain_kiper.sumber, ''); assert.ok(!g.api('desain.unduh', { t: a.token_pj, kiper: true }).success);
+  for (const [j, t] of [['pj', p.token_pj], ['sublim', p.token_sublim]]) { assert.equal(g.api(j + '.ambil', { t }).data.desain_kiper.sumber, 'UPLOAD'); assert.ok(g.api('desain.unduh', { t, jenis: j, kiper: true }).data.b64); }
+  assert.ok(adm('admin.desain', { id: p.id, kiper: true }).success); const r = adm('pesanan.ubah', { ...TIM, file: undefined, id: p.id, vendor_id: 'vendorxraparel', kiper_hapus: true }).data.pesanan; assert.equal(r.kiper_file_id, ''); assert.ok(r.desain_file_id);
+});
+test('simpanan yang terkirim ulang tidak tercatat dua kali', () => {
+  const { g, token, boot, pesan, setuju } = siap(), p = pesan(); setuju(p.id); const kirim = (action, data, nonce) => g.minta(JSON.stringify({ action, data, token, nonce }));
+  const n = 'a'.repeat(20); assert.ok(!kirim('bayar.tim', { id: p.id, jumlah: 0 }, n).success); assert.ok(kirim('bayar.tim', { id: p.id, jumlah: 5000 }, n).success); assert.equal(kirim('bayar.tim', { id: p.id, jumlah: 5000 }, n).code, 'SUDAH'); assert.equal(boot().bayarTim.length, 1);
+  const r = kirim('pesanan.buat', { nama_tim: 'Kilat', vendor_id: 'vendorlosco', id_baru: 'abcdef1234567890' }, 'b'.repeat(20)); assert.equal(r.data.pesanan.id, 'abcdef1234567890');
+  assert.notEqual(kirim('pesanan.buat', { nama_tim: 'Lain', vendor_id: 'vendorlosco', id_baru: 'abcdef1234567890' }, 'c'.repeat(20)).data.pesanan.id, 'abcdef1234567890');
 });

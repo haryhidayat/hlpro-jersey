@@ -16,6 +16,7 @@ async function halamanTim(jenis, t) {
   document.title = Tim.d.nama_tim + ' - HLPRO JERSEY';
   jenis === 'pj' ? gambarPJ() : gambarSublim();
   muatDesain($('#desainTim'), Tim.d.desain, () => Api.panggil('desain.unduh', { t, jenis }));
+  if (Tim.d.desain_kiper?.sumber) muatDesain($('#desainKiper'), Tim.d.desain_kiper, () => Api.panggil('desain.unduh', { t, jenis, kiper: true }));
 }
 AKSI.muatUlang = () => rute();
 
@@ -33,7 +34,9 @@ async function muatDesain(el, desain, unduh) {
 }
 AKSI.perbesar = b => { const i = $('img', b); dialog('Desain', h`<img class="besar-img" src="${i.src}" alt="${i.alt}">`, 'lebar'); };
 
-const kepalaTim = (d, tambahan) => h`<section class="tim-kepala"><div class="desain-kotak" id="desainTim"></div><div class="tim-info"><p class="kode-kecil">${d.kode}</p><h1>${d.nama_tim}</h1>${tambahan}</div></section>`;
+/** Jersey player, dan jersey kiper bila ada. */
+const kotakDesain = (kiper, id) => h`<div class="desain-dua ${kiper ? 'kiper' : ''}"><figure><div class="desain-kotak" id="desainTim"></div><figcaption>Player</figcaption></figure>${kiper ? h`<figure>${kiper === 'TAMBAH' ? h`<button type="button" class="desain-kotak tambah-kiper" data-a="pesananUbah" data-id="${id}">${ikon('tambah')}<span>Desain kiper</span></button>` : h`<div class="desain-kotak" id="desainKiper"></div>`}<figcaption>Kiper${kiper === 'TAMBAH' ? ' (opsional)' : ''}</figcaption></figure>` : ''}</div>`;
+const kepalaTim = (d, tambahan) => h`<section class="tim-kepala">${kotakDesain(d.desain_kiper?.sumber ? 'ADA' : '')}<div class="tim-info"><p class="kode-kecil">${d.kode}</p><h1>${d.nama_tim}</h1>${tambahan}</div></section>`;
 
 function gambarPJ() {
   const d = Tim.d;

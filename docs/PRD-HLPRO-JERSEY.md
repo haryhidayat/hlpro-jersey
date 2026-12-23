@@ -4,7 +4,7 @@ Sistem web pengelolaan pemesanan jersey berbasis Google Apps Script.
 
 | | |
 |---|---|
-| Versi | 1.4 |
+| Versi | 1.5 |
 | Status | Disetujui, sudah dibangun |
 | Platform | Tampilan di GitHub Pages; server di Google Apps Script, Sheets, Drive, Gmail |
 | Aset | `docs/referensi/` (logo, referensi UI, size chart vendor) |
@@ -282,6 +282,13 @@ Urutan kolom tetap:
 - Semua angka uang (harga, modal, pembayaran, tagihan vendor, untung, nota, laporan) hanya ada di menu Keuangan.
 - Halaman Ringkasan, Pesanan, Vendor, dan Pengaturan tidak menampilkan uang atau status lunas, supaya aman dibuka di depan pemesan.
 - Saat mencatat pesanan, admin hanya memilih vendor dan mencentang tambahan. Harganya diambil dari daftar harga.
+
+### F8c. Perubahan versi 1.5 (menggantikan aturan harga sebelumnya)
+- Harga jersey hanya empat: full set dewasa, full set anak, jersey only dewasa, jersey only anak. Lainnya, misalnya kerah, dicatat sebagai biaya tambahan per jersey.
+- Harga default tiap vendor dikelola di Pengaturan > Harga default vendor. Pesanan baru menyalinnya, dan pesanan lama tidak berubah.
+- Harga modal tidak boleh ditulis di kode, karena repo ini publik.
+- Tiap tim punya desain jersey player dan desain kiper (opsional), terlihat di admin, link PJ, dan link sublim.
+- Setelah tombol simpan ditekan, layar langsung berubah dan proses kirim tampil di atas layar. Bila internet putus, perubahan bisa dicoba lagi tanpa tercatat dua kali.
 
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.

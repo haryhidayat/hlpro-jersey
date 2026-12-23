@@ -2,7 +2,7 @@
 // PANEL ADMIN: menu Keuangan
 // Semua angka uang hanya ada di sini, supaya halaman lain aman dibuka di depan pemesan.
 // ============================================
-const SUB_UANG = [['', 'Ringkasan'], ['vendor', 'Tagihan vendor'], ['laporan', 'Laporan'], ['harga', 'Daftar harga']];
+const SUB_UANG = [['', 'Ringkasan'], ['vendor', 'Tagihan vendor'], ['laporan', 'Laporan']];
 const TAB_UANG = [['bayar', 'Pembayaran tim'], ['harga', 'Harga'], ['vendor', 'Tagihan vendor']];
 
 function barisUang(p) {
@@ -29,12 +29,11 @@ const ISI_UANG = {
       ${ps.length ? h`<div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th class="n">Jersey</th><th class="n">Tagihan</th><th class="n">Dibayar</th><th class="n">Sisa</th><th></th></tr></thead><tbody>${ps.map((p, i) => h`<tr><td><b>${p.nama_tim}</b><small>${p.kode}${p.cepat ? ', dipercepat' : ''}</small></td><td class="n">${k[i].jumlah}</td><td class="n">${rp(k[i].modal)}</td><td class="n">${rp(k[i].keVendor)}</td><td class="n"><b>${rp(k[i].sisaVendor)}</b></td><td class="n"><a class="tombol sekunder kecil" href="#/admin/keuangan/${p.id}/vendor">Buka</a></td></tr>`)}</tbody></table></div>` : h`<p class="kosong">Belum ada pesanan untuk vendor ini.</p>`}</section>`;
     });
   },
-  laporan: () => halamanLaporan(),
-  harga: () => bagianDaftarHarga()
+  laporan: () => halamanLaporan()
 };
 HALAMAN.keuangan = () => {
   const sub = Admin.rute[1] || '';
-  return h`<div class="judul-hal"><h1>Keuangan</h1></div><nav class="tab tab-hal" aria-label="Bagian keuangan">${SUB_UANG.map(([v, l]) => h`<a href="#/admin/keuangan${v ? '/' + v : ''}" ${v === sub ? mentah('aria-current="page"') : ''}>${l}</a>`)}</nav><div class="isi-tab">${ISI_UANG[sub]()}</div>`;
+  return h`<div class="judul-hal"><h1>Keuangan</h1><a class="tombol sekunder" href="#/admin/pengaturan/harga">Harga default</a></div><nav class="tab tab-hal" aria-label="Bagian keuangan">${SUB_UANG.map(([v, l]) => h`<a href="#/admin/keuangan${v ? '/' + v : ''}" ${v === sub ? mentah('aria-current="page"') : ''}>${l}</a>`)}</nav><div class="isi-tab">${ISI_UANG[sub]()}</div>`;
 };
 
 /** Keuangan satu tim. */

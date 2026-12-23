@@ -21,13 +21,14 @@ const Admin = {
   },
   simpanCache() { try { localStorage.setItem(CACHE, JSON.stringify(Admin.data)); } catch { localStorage.removeItem(CACHE); } },
   /** Kirim perubahan, gabungkan hasilnya, lalu gambar ulang. */
-  async kirim(action, data) { const r = await Api.admin(action, data); if (Admin.data) { Admin.terima(r); Admin.gambar(); } if (r.message) toast(r.message); return r; }
+  async kirim(action, data) { await Antrean.kosong(); const r = await Antrean.giliran(() => Api.admin(action, data)); if (Admin.data) { Admin.terima(r); Admin.gambar(); } if (r.message) toast(r.message); return r; }
 };
 const MENU = [['', 'Ringkasan', 'beranda'], ['pesanan', 'Pesanan', 'tas'], ['vendor', 'Vendor', 'toko'], ['keuangan', 'Keuangan', 'dompet'], ['pengaturan', 'Pengaturan', 'setelan']];
 
 async function halamanAdmin(r) {
   // Alamat lama sebelum keuangan dipisah ke menunya sendiri
   if (r[0] === 'laporan') r = ['keuangan', 'laporan'];
+  if (r[0] === 'keuangan' && r[1] === 'harga') r = ['pengaturan', 'harga'];
   if (r[0] === 'pesanan' && ['harga', 'bayar'].includes(r[2])) r = ['keuangan', r[1], r[2]];
   Admin.rute = r;
   if (!localStorage.getItem(SESI)) return halamanMasuk();
@@ -39,8 +40,8 @@ async function halamanAdmin(r) {
 }
 async function segarkanAdmin() {
   try {
-    const r = await Api.admin('admin.boot');
-    if (!localStorage.getItem(SESI)) return;
+    const n = Antrean.n, r = await Api.admin('admin.boot');
+    if (!localStorage.getItem(SESI) || Antrean.n !== n) return;
     Admin.data = r.data; Admin.simpanCache();
     if (location.hash.startsWith('#/admin') && !penyimpanAktif && !$('dialog[open]') && !document.activeElement?.matches('#utama input, #utama textarea, #utama select')) Admin.gambar();
   } catch (e) {
@@ -65,10 +66,10 @@ Admin.gambar = () => {
   document.title = (MENU.find(m => m[0] === hal)?.[1] || 'Admin') + ' - HLPRO JERSEY';
   if (!$('.admin')) tampilkan($('#app'), h`<div class="admin">${kepala(h`<button class="tombol-kepala" data-a="segarkan" aria-label="Muat ulang data">${ikon('putar')}</button><button class="tombol-kepala" data-a="keluar" aria-label="Keluar">${ikon('keluar')}</button>`)}<nav class="menu" aria-label="Menu admin"></nav><main id="utama"></main></div>`);
   tampilkan($('.menu'), MENU.map(m => h`<a href="#/admin${m[0] ? '/' + m[0] : ''}" ${m[0] === hal ? mentah('aria-current="page"') : ''}>${ikon(m[2])}<span>${m[1]}</span>${m[0] === 'pesanan' && baru ? h`<b class="angka" aria-label="${baru} menunggu persetujuan">${baru}</b>` : ''}</a>`));
-  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${isi}`);
+  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${Admin.data.versi < 4 ? h`<p class="catatan awas">${ikon('awas')}<span>Server masih versi lama. Pasang Kode.gs terbaru supaya desain kiper dan harga anak/dewasa bisa dipakai.</span></p>` : ''}${isi}`);
   if (hal === 'pesanan' && id) pasangDetail(id, tab || 'pemain');
 };
-AKSI.segarkan = b => proses(b, async () => { if (penyimpanAktif) await penyimpanAktif.jalan(); const r = await Api.admin('admin.boot'); Admin.data = r.data; Admin.simpanCache(); Admin.gambar(); toast('Data terbaru dimuat.'); });
+AKSI.segarkan = b => proses(b, async () => { if (penyimpanAktif) await penyimpanAktif.jalan(); await Antrean.kosong(); const r = await Api.admin('admin.boot'); Admin.data = r.data; Admin.simpanCache(); Admin.gambar(); toast('Data terbaru dimuat.'); });
 AKSI.keluar = async () => { if (await konfirmasi('Keluar dari admin?', 'Anda perlu memasukkan kata sandi lagi untuk masuk.', 'Keluar')) keluarAdmin(); };
 
 // ---------- potongan tampilan ----------
@@ -138,8 +139,10 @@ const HALAMAN = {
     })}`;
   },
   pengaturan() {
+    if (Admin.rute[1] === 'harga') return halamanHarga();
     const D = Admin.data, aktif = (tabel, x) => h`<label class="saklar"><input type="checkbox" data-c="masterAktif" data-tabel="${tabel}" data-id="${x.id}" ${x.aktif ? 'checked' : ''}><span></span><em>${x.aktif ? 'Aktif' : 'Nonaktif'}</em></label>`;
     return h`<div class="judul-hal"><h1>Pengaturan</h1></div>
+    <a class="baris-atur tautan-harga" href="#/admin/pengaturan/harga">${ikon('dompet')}<span><b>Harga default vendor</b><small>Full set dan jersey only, anak dan dewasa, serta biaya tambahan</small></span>${ikon('kanan')}</a>
     <section class="bidang"><div class="bidang-kepala"><h2>Katalog desain</h2><label class="tombol">${ikon('unggah')} Tambah gambar<input type="file" accept="image/jpeg,image/png,image/webp" multiple class="samar" data-c="katalogUnggah"></label></div>
       ${D.katalog.length ? h`<div class="katalog kecil">${[...D.katalog].sort((a, b) => a.urutan - b.urutan).map(k => h`<div class="kartu-desain ${k.aktif ? '' : 'mati'}"><span class="foto">${gambarKatalog(k.file_id, k.nama, 400)}</span><span class="nama">${k.nama}</span><div class="alat">${aktif('Katalog', k)}<button class="tombol-ikon" data-a="masterUbah" data-tabel="Katalog" data-id="${k.id}" aria-label="Ubah nama ${k.nama}">${ikon('ubah')}</button></div></div>`)}</div>` : h`<p class="kosong">Belum ada desain. Tambahkan gambar untuk dipasang ke pesanan tim. Katalog ini hanya terlihat oleh Anda.</p>`}</section>
     <div class="dua-bidang"><section class="bidang"><div class="bidang-kepala"><h2>Vendor</h2><button class="tombol sekunder" data-a="masterUbah" data-tabel="Vendor">${ikon('tambah')} Tambah</button></div>
@@ -204,11 +207,12 @@ AKSI.lapExcel = b => proses(b, async () => unduhBlob(buatXlsx(adaLaporan()), `La
 AKSI.lapPdf = b => proses(b, async () => { const l = adaLaporan(), f = Admin.lap; await laporanPdf([(f.dari || f.sampai) ? `${f.dari ? tglIndo(f.dari) : 'Awal'} - ${f.sampai ? tglIndo(f.sampai) : 'sekarang'}` : 'Semua tanggal', f.vendor && Admin.nama('vendor', f.vendor), f.lunas && (f.lunas === 'YA' ? 'Lunas' : 'Belum lunas'), f.cari && 'Pencarian: ' + f.cari].filter(Boolean).join('  |  '), l); });
 
 // ---------- pengaturan ----------
-async function kirimMaster(action, data, pesan = 'Tersimpan.') { const kotor = action !== 'harga.daftar' && $('[data-f=daftarHarga][data-kotor=YA]'); if (kotor) await Api.admin('harga.daftar', barisHarga(kotor)); const r = await Api.admin(action, data); Admin.data = r.data; Admin.simpanCache(); Admin.gambar(); if (pesan) toast(pesan); }
-UBAH.masterAktif = el => proses(el, async () => { try { await kirimMaster('master.simpan', { tabel: el.dataset.tabel, baris: { id: el.dataset.id, aktif: el.checked ? 'YA' : '' } }); } catch (e) { el.checked = !el.checked; throw e; } });
+/** Pengaturan disimpan di belakang; layar langsung memakai isian baru. */
+function kirimMaster(action, data, label = 'Pengaturan') { const j = Admin.cepat(action, data, label); Admin.gambar(); return j; }
+UBAH.masterAktif = el => { kirimMaster('master.simpan', { tabel: el.dataset.tabel, baris: { id: el.dataset.id, aktif: el.checked ? 'YA' : '' } }); };
 UBAH.katalogUnggah = async el => {
   const daftar = [...el.files], lb = el.closest('.tombol');
-  await proses(lb, async () => { let n = 0; for (const f of daftar) { toast(`Mengunggah ${++n} dari ${daftar.length}…`); const file = await bacaFile(f, false); const r = await Api.admin('katalog.unggah', { nama: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), file }); Admin.data = r.data; Admin.simpanCache(); } toast('Katalog diperbarui.'); });
+  await proses(lb, async () => { await Antrean.kosong(); let n = 0; for (const f of daftar) { toast(`Mengunggah ${++n} dari ${daftar.length}…`); const file = await bacaFile(f, false); const r = await Api.admin('katalog.unggah', { nama: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), file }); Admin.data = r.data; Admin.simpanCache(); } toast('Katalog diperbarui.'); });
   if (Admin.data) Admin.gambar();
 };
 AKSI.masterUbah = b => {
@@ -217,13 +221,13 @@ AKSI.masterUbah = b => {
     ${tabel === 'Vendor' ? h`<label class="isian"><span>Panduan ukuran</span><select name="size_chart_id" required>${opsi(Admin.data.chart, x.size_chart_id)}</select></label>` : ''}${tabel === 'Katalog' ? h`<label class="isian"><span>Urutan tampil</span><input name="urutan" type="number" value="${x.urutan}"></label>` : ''}<button class="tombol besar">Simpan</button></form>`, 'kecil');
 };
 const opsi = (d, pilih, kosong = 'Pilih') => h`<option value="">${kosong}</option>${d.map(x => h`<option value="${x.id}" ${x.id === pilih ? 'selected' : ''}>${x.nama}</option>`)}`;
-FORM.master = async ({ tabel, ...b }, f) => { await kirimMaster('master.simpan', { tabel, baris: b }); f.closest('dialog').close(); };
+FORM.master = ({ tabel, ...b }, f) => { if (!f.reportValidity()) return; f.closest('dialog').close(); kirimMaster('master.simpan', { tabel, baris: b }, b.nama); };
 AKSI.chartLihat = b => dialogChart(Admin.chart(b.dataset.id), Admin.data.chart.find(c => c.id === b.dataset.id).toleransi);
 const barisChart = (x = { kelompok: 'DEWASA' }) => h`<tr><td><select name="kelompok" aria-label="Kelompok"><option value="DEWASA">Dewasa</option><option value="ANAK" ${x.kelompok === 'ANAK' ? 'selected' : ''}>Anak</option></select></td><td><input name="ukuran" value="${x.ukuran}" aria-label="Ukuran" maxlength="10"></td><td><input name="lebar" type="number" step="any" value="${x.lebar}" aria-label="Lebar"></td><td><input name="panjang" type="number" step="any" value="${x.panjang}" aria-label="Panjang"></td><td><input name="usia" value="${x.usia}" aria-label="Usia" maxlength="20"></td><td><button type="button" class="tombol-ikon" data-a="hapusBarisChart" aria-label="Hapus ukuran">${ikon('silang')}</button></td></tr>`;
 AKSI.chartUbah = b => { const id = b.dataset.id, x = Admin.data.chart.find(c => c.id === id) || {}; dialog(id ? 'Ubah panduan ukuran' : 'Tambah panduan ukuran', h`<form data-f="chart"><input type="hidden" name="id" value="${id}"><div class="dua"><label class="isian"><span>Nama</span><input name="nama" value="${x.nama}" required maxlength="60"></label><label class="isian"><span>Toleransi <i>opsional</i></span><input name="toleransi" value="${x.toleransi}" placeholder="1-3 cm"></label></div><div class="gulir"><table class="tabel-isi"><thead><tr><th>Kelompok</th><th>Ukuran</th><th>Lebar</th><th>Panjang</th><th>Usia</th><th></th></tr></thead><tbody>${(id ? Admin.chart(id) : [undefined, undefined, undefined]).map(c => barisChart(c))}</tbody></table></div><div class="baris-tombol"><button type="button" class="tombol sekunder" data-a="tambahBarisChart">${ikon('tambah')} Tambah ukuran</button><button class="tombol">Simpan</button></div></form>`, 'lebar'); };
 AKSI.tambahBarisChart = b => $('tbody', b.closest('form')).insertAdjacentHTML('beforeend', String(barisChart()));
 AKSI.hapusBarisChart = b => b.closest('tr').remove();
-FORM.chart = async (v, f) => { const detail = $$('tbody tr', f).map(tr => Object.fromEntries($$('[name]', tr).map(i => [i.name, i.value]))); await kirimMaster('chart.simpan', { id: v.id, nama: v.nama, toleransi: v.toleransi, detail }); f.closest('dialog').close(); };
+FORM.chart = async (v, f) => { const detail = $$('tbody tr', f).map(tr => Object.fromEntries($$('[name]', tr).map(i => [i.name, i.value]))); await Antrean.kosong(); const r = await Api.admin('chart.simpan', { id: v.id, nama: v.nama, toleransi: v.toleransi, detail }); f.closest('dialog').close(); Admin.data = r.data; Admin.simpanCache(); Admin.gambar(); toast('Tersimpan.'); };
 FORM.setelan = async v => { const r = await Api.admin('setelan.simpan', v); Admin.data.setelan.email = r.data.email; Admin.simpanCache(); toast(r.message); };
 FORM.gantiSandi = async v => { const r = await Api.admin('auth.gantiSandi', v); localStorage.setItem(SESI, r.data.token); Admin.data.setelan.sandiAwal = false; Admin.simpanCache(); Admin.gambar(); toast('Kata sandi diganti. Perangkat lain perlu masuk lagi.'); };
 AKSI.keluarSemua = async b => { if (await konfirmasi('Keluarkan semua perangkat?', 'Perangkat ini juga akan keluar, jadi Anda perlu masuk lagi.', 'Keluarkan semua')) proses(b, async () => { await Api.admin('auth.keluarSemua'); keluarAdmin(); }); };

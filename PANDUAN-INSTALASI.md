@@ -26,10 +26,10 @@ Untuk memeriksa: buka URL itu di browser. Kalau berhasil, muncul tulisan `API HL
 
 ## Bagian 3: Pengaturan awal
 
-Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Daftar harga ada di menu **Keuangan**, sisanya di menu **Pengaturan**:
+Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Semuanya ada di menu **Pengaturan**:
 
 1. **Ganti kata sandi.**
-2. Buka **Keuangan > Daftar harga**, lalu isi harga jual dan modal tiap vendor untuk Setelan, Atasan saja, dan tambahan seperti kerah polo atau embos. Yang belum tahu boleh dikosongkan.
+2. Buka **Harga default vendor**, lalu isi modal tiap vendor dan harga jual untuk full set dan jersey only, anak dan dewasa, serta biaya tambahan seperti kerah. Yang belum tahu boleh dikosongkan.
 3. Bila perlu, unggah **gambar katalog** desain untuk dipasang ke pesanan tim. Katalog ini tidak tampil di halaman pemesanan.
 4. Periksa **email** penerima pemberitahuan. Awalnya memakai email akun Google Anda.
 
