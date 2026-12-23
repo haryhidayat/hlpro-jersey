@@ -296,6 +296,8 @@ Urutan kolom tetap:
 
 - Sel di tabel pemain bisa diberi warna penanda (6 warna), misalnya untuk kiper. Warnanya tersimpan dan terlihat oleh admin, PJ, sublim, dan di Excel.
 
+- Menu Pembayaran hanya berisi ceklis siapa yang sudah bayar, tanpa angka uang. Beberapa orang bisa dicentang dulu, lalu disimpan sekaligus. Uangnya dihitung otomatis dari harga jual dan tercatat di Keuangan.
+
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.

@@ -23,7 +23,7 @@ const Admin = {
   /** Kirim perubahan, gabungkan hasilnya, lalu gambar ulang. */
   async kirim(action, data) { await Antrean.kosong(); const r = await Antrean.giliran(() => Api.admin(action, data)); if (Admin.data) { Admin.terima(r); Admin.gambar(); } if (r.message) toast(r.message); return r; }
 };
-const MENU = [['', 'Ringkasan', 'beranda'], ['pesanan', 'Pesanan', 'tas'], ['vendor', 'Vendor', 'toko'], ['keuangan', 'Keuangan', 'dompet'], ['pengaturan', 'Pengaturan', 'setelan']];
+const MENU = [['', 'Ringkasan', 'beranda'], ['pesanan', 'Pesanan', 'tas'], ['bayar', 'Pembayaran', 'ceklis'], ['vendor', 'Vendor', 'toko'], ['keuangan', 'Keuangan', 'dompet'], ['pengaturan', 'Pengaturan', 'setelan']];
 
 async function halamanAdmin(r) {
   // Alamat lama sebelum keuangan dipisah ke menunya sendiri
@@ -61,13 +61,14 @@ FORM.masuk = async v => {
 
 Admin.gambar = () => {
   if (!(Admin.data.versi >= 3)) return tampilkan($('#app'), h`<div class="admin">${kepala()}<main id="utama"><section class="berhasil"><h1>Server perlu diperbarui</h1><p>Tampilan admin sudah versi baru, tetapi server masih versi lama. Tempel Kode.gs terbaru di Apps Script, lalu pilih Deploy > Manage deployments > New version. Data Anda aman.</p><button class="tombol" data-a="muatUlang">Sudah, muat ulang</button></section></main></div>`);
-  const [hal = '', id, tab] = Admin.rute, isi = hal === 'pesanan' && id ? detailPesanan(id, tab || 'pemain') : hal === 'keuangan' && id && !ISI_UANG[id] ? detailKeuangan(id, tab || 'bayar') : (HALAMAN[hal] || HALAMAN[''])();
+  const [hal = '', id, tab] = Admin.rute, isi = hal === 'pesanan' && id ? detailPesanan(id, tab || 'pemain') : hal === 'bayar' && id ? detailBayar(id) : hal === 'keuangan' && id && !ISI_UANG[id] ? detailKeuangan(id, tab || 'bayar') : (HALAMAN[hal] || HALAMAN[''])();
   const baru = Admin.data.pesanan.filter(p => p.status === 'BARU').length;
   document.title = (MENU.find(m => m[0] === hal)?.[1] || 'Admin') + ' - HLPRO JERSEY';
   if (!$('.admin')) tampilkan($('#app'), h`<div class="admin">${kepala(h`<button class="tombol-kepala" data-a="segarkan" aria-label="Muat ulang data">${ikon('putar')}</button><button class="tombol-kepala" data-a="keluar" aria-label="Keluar">${ikon('keluar')}</button>`)}<nav class="menu" aria-label="Menu admin"></nav><main id="utama"></main></div>`);
-  tampilkan($('.menu'), MENU.map(m => h`<a href="#/admin${m[0] ? '/' + m[0] : ''}" ${m[0] === hal ? mentah('aria-current="page"') : ''}>${ikon(m[2])}<span>${m[1]}</span>${m[0] === 'pesanan' && baru ? h`<b class="angka" aria-label="${baru} menunggu persetujuan">${baru}</b>` : ''}</a>`));
-  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${Admin.data.versi < 6 ? h`<p class="catatan awas">${ikon('awas')}<span>Server masih versi lama. Pasang Kode.gs terbaru supaya semua fitur baru bisa dipakai, termasuk desain kiper, harga anak/dewasa, hapus pesanan, dan warna di daftar pemain.</span></p>` : ''}${isi}`);
+  tampilkan($('.menu'), MENU.map(m => h`<a href="#/admin${m[0] ? '/' + m[0] : ''}" ${m[0] === hal ? mentah('aria-current="page"') : ''}>${ikon(m[2])}<span>${m[0] === 'bayar' ? h`<span class="menu-penuh">Pembayaran</span><span class="menu-singkat">Bayar</span>` : m[1]}</span>${m[0] === 'pesanan' && baru ? h`<b class="angka" aria-label="${baru} menunggu persetujuan">${baru}</b>` : ''}</a>`));
+  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${Admin.data.versi < 7 ? h`<p class="catatan awas">${ikon('awas')}<span>Server masih versi lama. Pasang Kode.gs terbaru supaya semua fitur baru bisa dipakai, termasuk desain kiper, harga anak/dewasa, hapus pesanan, warna di daftar pemain, dan simpan pembayaran sekaligus.</span></p>` : ''}${isi}`);
   if (hal === 'pesanan' && id) pasangDetail(id, tab || 'pemain');
+  if (hal === 'bayar' && id) segarkanBayar();
 };
 AKSI.segarkan = b => proses(b, async () => { if (penyimpanAktif) await penyimpanAktif.jalan(); await Antrean.kosong(); const r = await Api.admin('admin.boot'); Admin.data = r.data; Admin.simpanCache(); Admin.gambar(); toast('Data terbaru dimuat.'); });
 AKSI.keluar = async () => { if (await konfirmasi('Keluar dari admin?', 'Anda perlu memasukkan kata sandi lagi untuk masuk.', 'Keluar')) keluarAdmin(); };

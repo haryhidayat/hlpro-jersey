@@ -143,3 +143,13 @@ test('warna sel tersimpan, terlihat PJ dan sublim, dan isian ngawur ditolak', ()
   assert.deepEqual(lihat(), ['kkkkkk', '', '']); assert.equal(g.api('pj.ambil', { t: p.token_pj }).data.pemain[0].warna, 'kkkkkk');
   kirim([orang(1), orang(2)]); assert.deepEqual(lihat(), ['kkkkkk', '']); kirim([orang(1, { warna: '' })]); assert.deepEqual(lihat(), ['']);
 });
+test('banyak centang sekali simpan: DP tidak dobel, bisa membatalkan, dan tidak bisa memakai pemain tim lain', () => {
+  const { g, adm, pesan, setuju, boot } = siap(), a = pesan(), b = pesan(); [a, b].forEach((p, i) => { setuju(p.id, 'vendorlosco', 200000, 100000); g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [1, 2, 3, 4].map(n => orang(n + i * 10)) }); });
+  const uang = r => r.data.bayarTim.filter(x => x.batal !== 'YA').map(x => x.jumlah), lunas = r => r.data.pemain.map(x => x.lunas).join(), id = n => 'pemain' + String(n).padStart(4, '0');
+  adm('bayar.tim', { id: a.id, jumlah: 500000 });
+  let r = adm('lunas.banyak', { id: a.id, bayar: [id(1), id(2), id(3)], metode: 'CASH', tanggal: '2026-12-20' });
+  assert.deepEqual(uang(r), [500000, 200000, 100000]); assert.equal(lunas(r), 'YA,YA,YA,'); assert.equal(r.data.pemain[0].tgl_lunas, '2026-12-20'); assert.equal(r.data.pemain[0].metode_lunas, 'CASH');
+  r = adm('lunas.banyak', { id: a.id, bayar: [id(1), id(4)], batal: [id(2)] }); assert.deepEqual(uang(r), [500000, 200000, 100000]); assert.equal(lunas(r), 'YA,,YA,YA');
+  assert.ok(!adm('lunas.banyak', { id: a.id, bayar: [id(11)] }).success); assert.ok(!adm('lunas.banyak', { id: a.id }).success);
+  assert.ok(boot().pemain.filter(x => x.pesanan_id === b.id).every(x => !x.lunas)); assert.ok(!g.api('lunas.banyak', { id: a.id, bayar: [id(2)] }).success);
+});

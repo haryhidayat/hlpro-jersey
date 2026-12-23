@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 6; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 7; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -84,6 +84,7 @@ const RUTE = {
   'harga.cepat': { fn: hargaCepat_, admin: true, tulis: true },
   'harga.daftar': { fn: hargaDaftar_, admin: true, tulis: true },
   'lunas.set': { fn: lunasSet_, admin: true, tulis: true },
+  'lunas.banyak': { fn: lunasBanyak_, admin: true, tulis: true },
   'lunas.semua': { fn: lunasSemua_, admin: true, tulis: true },
   'bayar.tim': { fn: bayarTim_, admin: true, tulis: true },
   'bayar.vendor': { fn: bayarVendor_, admin: true, tulis: true },
@@ -822,6 +823,29 @@ function lunasSet_(d) {
   simpan_('Pemain');
   log_('ADMIN', d.lunas ? 'LUNAS' : 'BATAL_LUNAS', p.id, x.nama_pemesan || x.nama_punggung);
   return irisan_(p, d.lunas ? 'Ditandai lunas.' : 'Centang lunas dibatalkan.');
+}
+/** Banyak centang dalam sekali simpan. Uang tiap orang = harganya, dibatasi sisa tagihan supaya DP tidak terhitung dua kali. */
+function lunasBanyak_(d) {
+  const p = pesananWajib_(d.id), pemain = {}, m = metode_(d.metode), t = tgl_(d.tanggal) || hariIni_(), batal = {}, tim = [];
+  pemainDari_(p.id).forEach(function (x) { pemain[x.id] = x; });
+  const ambil = function (daftar) {
+    return (Array.isArray(daftar) ? daftar : []).map(function (i) { return pemain[String(i)] || tolak_('Ada pemain yang sudah tidak ada di daftar. Muat ulang data.'); });
+  };
+  const masuk = ambil(d.bayar), keluar = ambil(d.batal);
+  if (!masuk.length && !keluar.length) tolak_('Belum ada yang dicentang.');
+  keluar.forEach(function (x) { x.lunas = ''; x.metode_lunas = ''; x.tgl_lunas = ''; batal[x.id] = 1; });
+  baca_('PembayaranTim').forEach(function (b) { if (batal[b.pemain_id]) b.batal = 'YA'; });
+  let sisa = sisaTim_(p);
+  masuk.forEach(function (x) {
+    if (x.lunas === 'YA') return;
+    x.lunas = 'YA'; x.metode_lunas = m; x.tgl_lunas = t;
+    const jumlah = Math.max(0, Math.min(x.harga_jual, sisa)); sisa -= jumlah;
+    if (jumlah) tim.push({ id: id_(), pesanan_id: p.id, pemain_id: x.id, jenis: 'PELUNASAN', tanggal: t, jumlah: jumlah, metode: m, catatan: x.nama_pemesan || x.nama_punggung, batal: '' });
+  });
+  if (tim.length || keluar.length) tulisSemua_('PembayaranTim', baca_('PembayaranTim').concat(tim));
+  simpan_('Pemain');
+  log_('ADMIN', 'LUNAS_BANYAK', p.id, masuk.length + ' bayar, ' + keluar.length + ' batal');
+  return irisan_(p, 'Pembayaran disimpan.');
 }
 function lunasSemua_(d) {
   const p = pesananWajib_(d.id), daftar = pemainDari_(p.id), sisa = sisaTim_(p), m = metode_(d.metode), t = tgl_(d.tanggal) || hariIni_();

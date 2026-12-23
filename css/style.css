@@ -342,3 +342,13 @@ button.kartu-desain:hover img { scale: 1.04; }
 #grid.tampak .grid tbody td.terpilih { box-shadow: inset 0 0 0 1px var(--merah); }
 .warna-pilih { display: flex; gap: 8px; padding: 8px 10px 10px; } .menu-lembar .warna-pilih button { flex: none; display: grid; place-content: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 1px solid rgb(0 0 0 / .22); border-radius: 50%; } .menu-lembar .warna-pilih button:hover, .menu-lembar .warna-pilih button:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--merah); }
 @media (pointer: coarse) { .menu-lembar .warna-pilih button { width: 40px; height: 40px; } .menu-lembar:has(> .warna-pilih:only-child) { max-width: 230px; } .warna-pilih { flex-wrap: wrap; } }
+
+/* ---------- menu pembayaran ---------- */
+.alat-bayar { display: grid; gap: 10px; margin-bottom: 8px; } .ceklis.bayar .cek-baris { padding: 0; } .ceklis.bayar .cek { padding: 9px 0; } .ceklis.bayar .cek-baris[hidden], .palang-bayar[hidden], .palang-bayar [hidden] { display: none; } .ceklis.bayar .cek-baris.berubah { background: #FFFAEB; } .ceklis.bayar .cek-ket { text-align: right; }
+.palang-bayar { position: sticky; z-index: 12; bottom: calc(74px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; padding: 12px 14px; background: #fff; border-radius: var(--r2); box-shadow: 0 6px 30px rgb(40 0 2 / .24); } .palang-bayar > b { flex: 1 0 100%; font-weight: 600; } .palang-bayar .pilihan { margin: 0; } .palang-bayar input[type=date] { flex: 1; min-width: 130px; min-height: 40px; padding: 6px 10px; border: 1px solid #CFC4C4; border-radius: var(--r1); background: #fff; } .palang-bayar .tombol { flex: 1; }
+@media (min-width: 720px) { .alat-bayar { grid-template-columns: 280px 1fr; align-items: center; } .palang-bayar { bottom: 16px; } .palang-bayar > b { flex: 1; } .palang-bayar .tombol, .palang-bayar input[type=date] { flex: none; } .baris-pesanan.bayar { grid-template-columns: minmax(0, 1fr) 280px 20px; } }
+@media (max-width: 959px) { .palang-bayar { bottom: calc(74px + env(safe-area-inset-bottom)); } .menu a { font-size: .7858rem; } }
+.ceklis.bayar .cek-baris { grid-template-columns: 1fr auto; }
+body:has(.palang-bayar:not([hidden])) #toast { bottom: 96px; }
+@media (max-width: 959px) { body:has(.palang-bayar:not([hidden])) #toast { bottom: calc(210px + env(safe-area-inset-bottom)); } }
+.menu-singkat { display: none; } @media (max-width: 959px) { .menu-penuh { display: none; } .menu-singkat { display: inline; } }
