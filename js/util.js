@@ -91,9 +91,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => { const f = e.target.closest('[data-f]'); if (!f) return; e.preventDefault(); proses(e.submitter, () => FORM[f.dataset.f](Object.fromEntries(new FormData(f)), f)); });
 document.addEventListener('change', e => { const n = e.target.dataset?.c; if (n && UBAH[n]) UBAH[n](e.target, e); });
 // Isian rupiah: beri titik ribuan saat diketik
-document.addEventListener('input', e => { if (e.target.matches?.('[data-rp]')) { const n = angka(e.target.value); e.target.value = n ? n.toLocaleString('id-ID') : ''; } });
+document.addEventListener('input', e => { if (e.target.matches?.('[data-rp]')) { const n = angka(e.target.value); e.target.value = /\d/.test(e.target.value) ? n.toLocaleString('id-ID') : ''; } });
 AKSI.keUtama = () => { const u = $('#utama'); if (u) { u.tabIndex = -1; u.focus(); } };
-const isianRp = (nama, nilai, atribut = '') => h`<span class="isian-rp"><span>Rp</span><input name="${nama}" inputmode="numeric" data-rp value="${nilai ? Number(nilai).toLocaleString('id-ID') : ''}" ${mentah(atribut)}></span>`;
+const isianRp = (nama, nilai, atribut = '') => h`<span class="isian-rp"><span>Rp</span><input name="${nama}" inputmode="numeric" data-rp value="${nilai === '' || nilai == null ? '' : Number(nilai).toLocaleString('id-ID')}" ${mentah(atribut)}></span>`;
 
 // ============================================
 // SALIN KE SPREADSHEET

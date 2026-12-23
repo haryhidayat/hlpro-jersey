@@ -29,7 +29,7 @@ Untuk memeriksa: buka URL itu di browser. Kalau berhasil, muncul tulisan `API HL
 Buka alamat website ditambah `#/admin`, lalu masuk dengan kata sandi tadi. Di menu **Pengaturan**:
 
 1. **Ganti kata sandi.**
-2. Isi **harga jual** pada kategori harga, dan tambahkan kategori lain bila perlu.
+2. Isi **Daftar harga**: harga jual dan modal tiap vendor untuk Setelan, Atasan saja, dan tambahan seperti kerah polo atau embos. Yang belum tahu boleh dikosongkan.
 3. Bila perlu, unggah **gambar katalog** desain untuk dipasang ke pesanan tim. Katalog ini tidak tampil di halaman pemesanan.
 4. Periksa **email** penerima pemberitahuan. Awalnya memakai email akun Google Anda.
 

@@ -4,7 +4,7 @@ Sistem web pengelolaan pemesanan jersey berbasis Google Apps Script.
 
 | | |
 |---|---|
-| Versi | 1.2 |
+| Versi | 1.3 |
 | Status | Disetujui, sudah dibangun |
 | Platform | Tampilan di GitHub Pages; server di Google Apps Script, Sheets, Drive, Gmail |
 | Aset | `docs/referensi/` (logo, referensi UI, size chart vendor) |
@@ -88,7 +88,9 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | `desain_sumber` | `KATALOG` atau `UPLOAD` |
 | `katalog_id`, `desain_file_id` | Desain terpilih atau berkas unggahan |
 | `vendor_id`, `size_chart_id` | Diisi admin saat menyetujui |
-| `kategori_harga_id`, `harga_jual_default`, `harga_modal_default` | Nilai awal untuk baris pemain baru |
+| `daftar_harga`, `tambahan` | Salinan daftar harga untuk pesanan ini, dan tambahan yang dipakai seluruh tim |
+| `cepat`, `cepat_per`, `cepat_jual`, `cepat_modal` | Percepatan: sekali bayar atau per jersey, tagihan ke tim, biaya dari vendor |
+| `kategori_harga_id`, `harga_jual_default`, `harga_modal_default` | Hanya untuk pesanan sebelum ada daftar harga |
 | `status` | `BARU`, `DESAIN`, `PRODUKSI`, `SELESAI`, `DIAMBIL`, `BATAL` |
 | `terkunci` | Ya/Tidak |
 | `token_pj`, `token_sublim` | Kode acak link, dapat diganti |
@@ -104,7 +106,8 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | `kelompok`, `ukuran` | `ANAK`/`DEWASA` dan kode ukuran |
 | `setelan` | Ya/Tidak |
 | `keterangan` | Bebas |
-| `kategori_harga_id`, `harga_jual`, `harga_modal` | Disalin saat baris dibuat, dapat diubah admin per baris |
+| `harga_jual`, `harga_modal` | Dihitung server dari harga tim, atau harga khusus dari admin |
+| `tambahan_khusus`, `harga_manual` | Pengecualian harga untuk satu pemain |
 | `lunas`, `metode_lunas`, `tgl_lunas` | Ceklis admin: `TF` atau `CASH` |
 
 **Tabel lain**
@@ -116,7 +119,9 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | `Vendor` | `id`, `nama`, `size_chart_id`, `aktif` |
 | `SizeChart` | `id`, `nama`, `toleransi` |
 | `SizeChartDetail` | `size_chart_id`, `kelompok`, `ukuran`, `lebar`, `panjang`, `usia`, `urutan` |
-| `KategoriHarga` | `id`, `nama`, `harga_jual`, `aktif`; contoh: Fullset Tangan Pendek |
+| `ItemHarga` | `id`, `nama`, `jenis` (DASAR/TAMBAHAN), `urutan`, `aktif` |
+| `HargaItem` | `item_id`, `untuk` (JUAL atau ID vendor), `harga` |
+| `KategoriHarga` | Hanya untuk pesanan lama |
 | `Katalog` | `id`, `nama`, `file_id`, `urutan`, `aktif` |
 | `Log` | `waktu`, `peran`, `aksi`, `pesanan_id`, `ringkasan` |
 
@@ -148,7 +153,7 @@ Toleransi 1–3 cm tertulis pada chart XR Aparel. Chart merah-putih tidak bermer
 
 | Angka | Rumus |
 |---|---|
-| Total tagihan tim | Jumlah `harga_jual` semua pemain |
+| Total tagihan tim | Jumlah `harga_jual` semua pemain ditambah biaya percepatan |
 | Uang masuk | Jumlah `PembayaranTim` yang tidak batal |
 | Sisa tagihan tim | Total tagihan tim − uang masuk |
 | Tagihan vendor | Jumlah `harga_modal` semua pemain |
@@ -189,7 +194,7 @@ Hanya gambar katalog yang boleh dibagikan lewat link. Desain pemesan dikirim mel
 *Sebagai admin, saya ingin memeriksa pesanan sebelum PJ mulai mengisi.*
 
 - Pesanan publik masuk sebagai `BARU` dan link PJ belum aktif.
-- Untuk menyetujui, admin wajib memilih vendor, size chart, kategori harga, serta harga jual dan modal awal.
+- Untuk menyetujui, admin wajib memilih vendor dan size chart, lalu mencentang tambahan harga. Harga yang belum diisi boleh menyusul dan diberi peringatan.
 - Size chart otomatis mengikuti vendor, tetapi dapat diganti untuk tim tertentu.
 - Setelah disetujui, status menjadi `DESAIN`, lalu link PJ dan link Sublim siap disalin.
 - Admin dapat membuat pesanan sendiri. Pesanan ini langsung disetujui.
@@ -256,8 +261,16 @@ Urutan kolom tetap:
 - Perbandingan vendor: rata-rata hari, tercepat, terlama, rata-rata isi pesanan, nilai hasil, dan jumlah yang sedang dikerjakan.
 - Statistik ini tampil di halaman Vendor dan Laporan, serta ikut dalam Excel dan PDF.
 
+### F7c. Harga dasar, tambahan, dan percepatan
+- Harga jersey = Setelan atau Atasan saja, ditambah semua tambahan yang dicentang. Modal dibedakan per vendor.
+- Tambahan berlaku untuk seluruh tim, dengan pengecualian atau harga khusus per pemain.
+- Pesanan menyimpan salinan harganya sendiri, jadi perubahan daftar harga tidak mengubah pesanan lama.
+- Mengganti vendor mengganti harga modal sesuai daftar harga vendor baru.
+- Biaya percepatan dicatat per pesanan. Pesanan yang dipercepat dipisah dari rata-rata kecepatan vendor.
+- Harga kosong berarti belum diisi dan diberi peringatan. Nilai 0 berarti gratis.
+
 ### F8. Nota PDF
-- Berisi logo, kode, nama tim, PJ, tanggal, rincian jumlah per kategori harga, total, DP/pembayaran, sisa, dan status.
+- Berisi logo, kode, nama tim, PJ, tanggal, rincian jumlah per jenis dan tambahan, biaya percepatan, total, DP/pembayaran, sisa, dan status.
 - Tidak memuat harga modal atau vendor.
 - Dibuat dan diunduh dari Panel Admin, lalu admin mengirimnya sendiri ke PJ.
 
@@ -273,8 +286,8 @@ Urutan kolom tetap:
 - Dapat disalin serta diunduh sebagai **Excel** dan **PDF** sesuai filter yang aktif.
 
 ### F11. Pengaturan
-- Kelola katalog, vendor, size chart, dan kategori harga.
-- Mengubah kategori harga tidak mengubah pesanan lama.
+- Kelola katalog, vendor, size chart, dan daftar harga.
+- Mengubah daftar harga tidak mengubah pesanan lama.
 - Data yang sudah dipakai hanya dinonaktifkan, tidak dihapus.
 
 ## 6. Persyaratan Non-Fungsional & Keterbatasan GAS

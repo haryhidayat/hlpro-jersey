@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 2; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 3; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -19,15 +19,19 @@ const SKEMA = {
   Pesanan: ['id', 'kode', 'nama_tim', 'pj_nama', 'pj_wa', 'tgl_dipakai', '#perkiraan_jumlah', 'catatan', 'desain_sumber', 'katalog_id',
     'desain_file_id', 'vendor_id', 'size_chart_id', 'kategori_harga_id', '#harga_jual_default', '#harga_modal_default', 'status',
     'terkunci', 'token_pj', 'token_sublim', 'sumber', '#revisi', 'dibuat_pada', 'diperbarui_pada',
-    'tgl_masuk_vendor', 'tgl_selesai_vendor', '#nilai_vendor'],
+    'tgl_masuk_vendor', 'tgl_selesai_vendor', '#nilai_vendor',
+    'daftar_harga', 'tambahan', 'cepat', 'cepat_per', 'cepat_jual', 'cepat_modal'],
   Pemain: ['id', 'pesanan_id', '#urutan', 'nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'setelan', 'keterangan',
-    'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas'],
+    'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas',
+    'tambahan_khusus', 'harga_manual'],
   PembayaranTim: ['id', 'pesanan_id', 'pemain_id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   PembayaranVendor: ['id', 'pesanan_id', 'vendor_id', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   Vendor: ['id', 'nama', 'size_chart_id', 'aktif'],
   SizeChart: ['id', 'nama', 'toleransi'],
   SizeChartDetail: ['size_chart_id', 'kelompok', 'ukuran', '#lebar', '#panjang', 'usia', '#urutan'],
   KategoriHarga: ['id', 'nama', '#harga_jual', 'aktif'],
+  ItemHarga: ['id', 'nama', 'jenis', '#urutan', 'aktif'],
+  HargaItem: ['item_id', 'untuk', '#harga'], // untuk: JUAL atau ID vendor. Tidak ada baris = belum diisi
   Katalog: ['id', 'nama', 'file_id', '#urutan', 'aktif'],
   Log: ['waktu', 'peran', 'aksi', 'pesanan_id', 'ringkasan']
 };
@@ -74,6 +78,9 @@ const RUTE = {
   'pesanan.gantiLink': { fn: pesananGantiLink_, admin: true, tulis: true },
   'pemain.simpan': { fn: pemainSimpanAdmin_, admin: true, tulis: true },
   'harga.simpan': { fn: hargaSimpan_, admin: true, tulis: true },
+  'harga.pemain': { fn: hargaPemainSimpan_, admin: true, tulis: true },
+  'harga.cepat': { fn: hargaCepat_, admin: true, tulis: true },
+  'harga.daftar': { fn: hargaDaftar_, admin: true, tulis: true },
   'lunas.set': { fn: lunasSet_, admin: true, tulis: true },
   'lunas.semua': { fn: lunasSemua_, admin: true, tulis: true },
   'bayar.tim': { fn: bayarTim_, admin: true, tulis: true },
@@ -113,7 +120,7 @@ function ss_() {
   const id = prop_('SPREADSHEET_ID');
   if (!id) tolak_('Aplikasi belum disiapkan. Jalankan setupAppEnvironment() di Apps Script.');
   _SS = SpreadsheetApp.openById(id);
-  if (Number(prop_('SKEMA_VERSI')) !== VERSI) { siapkanLembar_(_SS); setProp_('SKEMA_VERSI', VERSI); }
+  if (Number(prop_('SKEMA_VERSI')) !== VERSI) { siapkanLembar_(_SS); isiHarga_(); setProp_('SKEMA_VERSI', VERSI); }
   return _SS;
 }
 /** Buat lembar yang belum ada dan tambahkan kolom baru di ujung kanan. Data lama tidak diubah. */
@@ -124,6 +131,14 @@ function siapkanLembar_(ss) {
     sh.getRange(1, 1, 1, k.length).setValues([k]).setFontWeight('bold').setBackground('#E5181F').setFontColor('#FFFFFF');
     sh.setFrozenRows(1);
   });
+}
+/** Isi awal daftar harga. Harga jual kategori lama dipakai sebagai harga Setelan. */
+function isiHarga_() {
+  if (baca_('ItemHarga').length) return;
+  const lama = baca_('KategoriHarga').filter(function (k) { return k.aktif === 'YA' && k.harga_jual; })[0];
+  if (lama) tulisSemua_('HargaItem', [{ item_id: 'setelan', untuk: 'JUAL', harga: lama.harga_jual }]);
+  tulisSemua_('ItemHarga', [['setelan', 'Setelan', 'DASAR'], ['atasan', 'Atasan saja', 'DASAR'], ['kerahpolo', 'Kerah polo', 'TAMBAHAN'], ['embos', 'Embos', 'TAMBAHAN'], ['lenganpanjang', 'Lengan panjang', 'TAMBAHAN']]
+    .map(function (x, i) { return { id: x[0], nama: x[1], jenis: x[2], urutan: i + 1, aktif: 'YA' }; }));
 }
 function kolom_(nama) { return SKEMA[nama].map(function (k) { return k.replace('#', ''); }); }
 
@@ -390,7 +405,7 @@ function simpanPemain_(p, baris, olehAdmin) {
   if (baris.length > MAKS_PEMAIN) tolak_('Maksimal ' + MAKS_PEMAIN + ' pemain per tim.');
   const semua = baca_('Pemain'), lama = {}, milikLain = {}, dipakai = {};
   semua.forEach(function (x) { if (x.pesanan_id === p.id) lama[x.id] = x; else milikLain[x.id] = 1; });
-  const baru = [];
+  const baru = [], daftar = daftarHarga_(p);
   baris.forEach(function (b) {
     const isi = {
       nama_pemesan: teks_(b.nama_pemesan, 60), nama_punggung: teks_(b.nama_punggung, 40), nomor_punggung: teks_(b.nomor_punggung, 10),
@@ -409,6 +424,7 @@ function simpanPemain_(p, baris, olehAdmin) {
     Object.keys(x).forEach(function (k) { o[k] = x[k]; });
     Object.keys(isi).forEach(function (k) { o[k] = isi[k]; });
     o.urutan = baru.length + 1;
+    if (daftar) hitungHarga_(p, daftar, o);
     baru.push(o);
   });
   const adaBayar = {};
@@ -489,7 +505,7 @@ function pasangSandi_(sandi) { const salt = acak_(32); PROPS.setProperties({ ADM
 function adminBoot_() {
   return ok_({
     versi: VERSI, pesanan: baca_('Pesanan'), pemain: baca_('Pemain'), bayarTim: baca_('PembayaranTim'), bayarVendor: baca_('PembayaranVendor'),
-    vendor: baca_('Vendor'), chart: baca_('SizeChart'), chartDetail: baca_('SizeChartDetail'), kategori: baca_('KategoriHarga'), katalog: baca_('Katalog'),
+    vendor: baca_('Vendor'), chart: baca_('SizeChart'), chartDetail: baca_('SizeChartDetail'), kategori: baca_('KategoriHarga'), item: baca_('ItemHarga'), hargaItem: baca_('HargaItem'), katalog: baca_('Katalog'),
     setelan: { email: prop_('EMAIL_ADMIN'), sandiAwal: prop_('SANDI_AWAL') === '1' }
   });
 }
@@ -501,16 +517,13 @@ function irisan_(p, message) {
 function pasangProduksi_(p, d) {
   const v = cari_('Vendor', String(d.vendor_id || '')) || tolak_('Pilih vendor dulu.');
   const s = cari_('SizeChart', String(d.size_chart_id || v.size_chart_id)) || tolak_('Pilih panduan ukuran dulu.');
-  const k = cari_('KategoriHarga', String(d.kategori_harga_id || '')) || tolak_('Pilih kategori harga dulu.');
-  const jual = uang_(d.harga_jual), modal = uang_(d.harga_modal);
-  if (!jual) tolak_('Harga jual wajib diisi.');
-  if (!modal) tolak_('Harga modal wajib diisi.');
-  p.vendor_id = v.id; p.size_chart_id = s.id; p.kategori_harga_id = k.id; p.harga_jual_default = jual; p.harga_modal_default = modal;
+  p.vendor_id = v.id; p.size_chart_id = s.id;
 }
 function pesananBuat_(d) {
   const o = dataTim_(d, false);
   const p = pesananKosong_(o);
   pasangProduksi_(p, d);
+  pasangHarga_(p, d);
   pasangDesain_(p, d);
   p.sumber = 'ADMIN'; p.status = 'DESAIN';
   tambah_('Pesanan', p);
@@ -521,6 +534,7 @@ function pesananSetujui_(d) {
   const p = pesananWajib_(d.id);
   if (p.status !== 'BARU') tolak_('Pesanan ini sudah disetujui.');
   pasangProduksi_(p, d);
+  pasangHarga_(p, d);
   p.status = 'DESAIN'; p.diperbarui_pada = kini_();
   simpan_('Pesanan');
   log_('ADMIN', 'PESANAN_SETUJUI', p.id, p.kode);
@@ -528,6 +542,7 @@ function pesananSetujui_(d) {
 }
 function pesananUbah_(d) {
   const p = pesananWajib_(d.id), o = dataTim_(d, false);
+  let pesan = 'Perubahan tersimpan.';
   Object.keys(o).forEach(function (k) { p[k] = o[k]; });
   pasangDesain_(p, d);
   if (p.status !== 'BARU') {
@@ -542,11 +557,19 @@ function pesananUbah_(d) {
       simpan_('Pemain');
       p.revisi += 1;
     }
+    const daftar = daftarHarga_(p);
+    if (daftar && p.vendor_id !== vendorLama) {
+      Object.keys(daftar).forEach(function (id) { daftar[id].m = hargaItem_(id, p.vendor_id); });
+      p.daftar_harga = JSON.stringify(daftar);
+      hitungUlang_(p);
+      const khusus = pemainDari_(p.id).filter(function (x) { return x.harga_manual === 'YA'; }).length;
+      pesan = 'Vendor diganti dan harga modal disesuaikan.' + (khusus ? ' Cek lagi ' + khusus + ' pemain dengan harga khusus.' : '') + (p.cepat === 'YA' ? ' Cek juga biaya percepatannya.' : '');
+    }
   }
   p.diperbarui_pada = kini_();
   simpan_('Pesanan');
   log_('ADMIN', 'PESANAN_UBAH', p.id, p.kode);
-  return irisan_(p, 'Perubahan tersimpan.');
+  return irisan_(p, pesan);
 }
 function pesananStatus_(d) {
   const p = pesananWajib_(d.id), s = String(d.status);
@@ -597,24 +620,112 @@ function pemainSimpanAdmin_(d) {
 // ============================================================
 // ADMIN - KEUANGAN
 // ============================================================
-function hargaSimpan_(d) {
-  const p = pesananWajib_(d.id), peta = {};
-  (d.baris || []).forEach(function (b) { peta[b.id] = b; });
-  if (d.default_jual !== undefined) p.harga_jual_default = uang_(d.default_jual);
-  if (d.default_modal !== undefined) p.harga_modal_default = uang_(d.default_modal);
-  if (d.default_kategori && cari_('KategoriHarga', d.default_kategori)) p.kategori_harga_id = d.default_kategori;
-  pemainDari_(p.id).forEach(function (x) {
-    const b = peta[x.id];
-    if (!b) return;
-    if (b.harga_jual !== undefined) x.harga_jual = uang_(b.harga_jual);
-    if (b.harga_modal !== undefined) x.harga_modal = uang_(b.harga_modal);
-    if (b.kategori_harga_id && cari_('KategoriHarga', b.kategori_harga_id)) x.kategori_harga_id = b.kategori_harga_id;
+// Tiap pesanan menyimpan salinan daftar harganya sendiri di kolom daftar_harga:
+// { idItem: { n: nama, d: 1 bila dasar, j: harga jual, m: harga modal } }. null = belum diisi.
+// Karena itu perubahan daftar harga di Pengaturan tidak mengubah pesanan lama.
+function daftarHarga_(p) { try { return p.daftar_harga ? JSON.parse(p.daftar_harga) : null; } catch (e) { return null; } }
+function uangKosong_(v) { return v === '' || v === null || v === undefined ? null : uang_(v); }
+function hargaItem_(item, untuk) {
+  const h = baca_('HargaItem').filter(function (x) { return x.item_id === item && x.untuk === untuk; })[0];
+  return h ? h.harga : null;
+}
+function idTambahan_(daftar, ids) {
+  return (Array.isArray(ids) ? ids : []).map(String).filter(function (id, i, a) { return daftar[id] && !daftar[id].d && a.indexOf(id) === i; });
+}
+/** Pasang harga tim dari formulir. Item yang tidak dikirim memakai daftar harga di Pengaturan. */
+function pasangHarga_(p, d) {
+  const lama = daftarHarga_(p) || {}, masuk = d.harga || {}, daftar = {};
+  baca_('ItemHarga').slice().sort(function (a, b) { return a.urutan - b.urutan; }).forEach(function (i) {
+    if (i.aktif === 'YA' || lama[i.id]) daftar[i.id] = { n: i.nama, d: i.jenis === 'DASAR' ? 1 : 0, j: hargaItem_(i.id, 'JUAL'), m: hargaItem_(i.id, p.vendor_id) };
   });
-  simpan_('Pemain'); simpan_('Pesanan');
-  return irisan_(p, 'Harga tersimpan.');
+  Object.keys(daftar).forEach(function (id) { if (masuk[id]) { daftar[id].j = uangKosong_(masuk[id].j); daftar[id].m = uangKosong_(masuk[id].m); } });
+  p.daftar_harga = JSON.stringify(daftar);
+  p.tambahan = idTambahan_(daftar, d.tambahan).join(',');
+}
+function hitungHarga_(p, daftar, x) {
+  if (x.harga_manual === 'YA') return;
+  const khusus = x.tambahan_khusus || '', ids = khusus === 'TANPA' ? '' : khusus || p.tambahan || '';
+  x.harga_jual = 0; x.harga_modal = 0;
+  [x.setelan === 'YA' ? 'setelan' : 'atasan'].concat(ids.split(',')).forEach(function (id) {
+    if (daftar[id]) { x.harga_jual += daftar[id].j || 0; x.harga_modal += daftar[id].m || 0; }
+  });
+}
+function hitungUlang_(p) {
+  const daftar = daftarHarga_(p);
+  if (!daftar) return;
+  pemainDari_(p.id).forEach(function (x) { hitungHarga_(p, daftar, x); });
+  simpan_('Pemain');
+}
+function hargaSimpan_(d) {
+  const p = pesananWajib_(d.id);
+  if (!p.vendor_id) tolak_('Setujui pesanan dan pilih vendornya dulu.');
+  if (!daftarHarga_(p)) {
+    // Pesanan sebelum ada daftar harga: harga pemain yang pernah diubah sendiri tetap dipertahankan
+    pemainDari_(p.id).forEach(function (x) { if (x.harga_jual !== p.harga_jual_default || x.harga_modal !== p.harga_modal_default) x.harga_manual = 'YA'; });
+  }
+  pasangHarga_(p, d);
+  hitungUlang_(p);
+  p.diperbarui_pada = kini_();
+  simpan_('Pesanan');
+  log_('ADMIN', 'HARGA_TIM', p.id, p.kode);
+  return irisan_(p, 'Harga tim tersimpan.');
+}
+function hargaPemainSimpan_(d) {
+  const x = cari_('Pemain', String(d.pemain_id)) || tolak_('Pemain tidak ditemukan. Muat ulang data.');
+  const p = pesananWajib_(x.pesanan_id), daftar = daftarHarga_(p);
+  if (d.mode === 'MANUAL') {
+    const j = uangKosong_(d.harga_jual), m = uangKosong_(d.harga_modal);
+    if (j === null || m === null) tolak_('Isi harga jual dan harga modal. Tulis 0 kalau memang gratis.');
+    x.harga_manual = 'YA'; x.harga_jual = j; x.harga_modal = m;
+  } else {
+    if (!daftar) tolak_('Simpan harga tim dulu di tab Harga.');
+    x.harga_manual = '';
+    x.tambahan_khusus = d.mode === 'BEDA' ? idTambahan_(daftar, d.tambahan).join(',') || 'TANPA' : '';
+    hitungHarga_(p, daftar, x);
+  }
+  simpan_('Pemain');
+  log_('ADMIN', 'HARGA_PEMAIN', p.id, x.nama_pemesan || x.nama_punggung);
+  return irisan_(p, 'Harga pemain tersimpan.');
+}
+/** Biaya percepatan dicatat per pesanan, terpisah dari harga jersey. Kosong = belum tahu, 0 = gratis. */
+function hargaCepat_(d) {
+  const p = pesananWajib_(d.id), teks = function (v) { const n = uangKosong_(v); return n === null ? '' : String(n); };
+  if (!p.vendor_id) tolak_('Setujui pesanan dan pilih vendornya dulu.');
+  p.cepat = d.cepat ? 'YA' : '';
+  p.cepat_per = d.cepat ? (d.per === 'JERSEY' ? 'JERSEY' : 'PESANAN') : '';
+  p.cepat_jual = d.cepat ? teks(d.jual) : ''; p.cepat_modal = d.cepat ? teks(d.modal) : '';
+  p.diperbarui_pada = kini_();
+  simpan_('Pesanan');
+  log_('ADMIN', 'PERCEPATAN', p.id, d.cepat ? 'tim ' + (p.cepat_jual || '-') + ', vendor ' + (p.cepat_modal || '-') : 'dihapus');
+  return irisan_(p, d.cepat ? 'Biaya percepatan tersimpan.' : 'Percepatan dihapus.');
+}
+function hargaDaftar_(d) {
+  const items = baca_('ItemHarga'), vendor = baca_('Vendor').map(function (v) { return v.id; }), nama = {};
+  const harga = {};
+  baca_('HargaItem').forEach(function (h) { harga[h.item_id + '|' + h.untuk] = h; });
+  if (!Array.isArray(d.baris) || d.baris.length > 60) tolak_('Daftar harga tidak terbaca.');
+  d.baris.forEach(function (b) {
+    const id = String(b.id || '');
+    if (!/^[a-z0-9]{4,32}$/i.test(id)) tolak_('Daftar harga tidak terbaca. Muat ulang halaman.');
+    let x = items.filter(function (i) { return i.id === id; })[0];
+    if (!x) { x = { id: id, jenis: 'TAMBAHAN', urutan: items.reduce(function (m, i) { return Math.max(m, i.urutan); }, 0) + 1 }; items.push(x); }
+    x.nama = teks_(b.nama, 40) || tolak_('Nama tambahan wajib diisi.');
+    x.aktif = x.jenis === 'DASAR' || b.aktif ? 'YA' : '';
+    ['JUAL'].concat(vendor).forEach(function (u) {
+      if (!b.harga || b.harga[u] === undefined) return;
+      const n = uangKosong_(b.harga[u]);
+      if (n === null) delete harga[id + '|' + u]; else harga[id + '|' + u] = { item_id: id, untuk: u, harga: n };
+    });
+  });
+  items.forEach(function (x) { const n = x.nama.toLowerCase(); if (nama[n]) tolak_('Nama "' + x.nama + '" tertulis dua kali.'); nama[n] = 1; });
+  simpan_('ItemHarga');
+  tulisSemua_('HargaItem', Object.keys(harga).map(function (k) { return harga[k]; }));
+  log_('ADMIN', 'DAFTAR_HARGA', '', items.length + ' item');
+  return adminBoot_();
 }
 function sisaTim_(p) {
-  const total = pemainDari_(p.id).reduce(function (a, x) { return a + x.harga_jual; }, 0);
+  const pemain = pemainDari_(p.id), cepat = p.cepat === 'YA' ? (Number(p.cepat_jual) || 0) * (p.cepat_per === 'JERSEY' ? pemain.length : 1) : 0;
+  const total = pemain.reduce(function (a, x) { return a + x.harga_jual; }, cepat);
   return total - baca_('PembayaranTim').reduce(function (a, b) { return b.pesanan_id === p.id && b.batal !== 'YA' ? a + b.jumlah : a; }, 0);
 }
 function lunasSet_(d) {
@@ -677,7 +788,7 @@ function bayarBatal_(d) {
 // ADMIN - PENGATURAN
 // ============================================================
 function masterSimpan_(d) {
-  const izin = { Vendor: ['nama', 'size_chart_id', 'aktif'], KategoriHarga: ['nama', 'harga_jual', 'aktif'], Katalog: ['nama', 'urutan', 'aktif'] };
+  const izin = { Vendor: ['nama', 'size_chart_id', 'aktif'], Katalog: ['nama', 'urutan', 'aktif'] };
   const kolom = izin[d.tabel] || tolak_('Tabel tidak dikenal.'), masuk = d.baris || {};
   let x = masuk.id ? cari_(d.tabel, String(masuk.id)) : null;
   if (masuk.id && !x) tolak_('Data tidak ditemukan.');
@@ -689,7 +800,6 @@ function masterSimpan_(d) {
   kolom.forEach(function (k) {
     if (masuk[k] === undefined) return;
     if (k === 'aktif') x[k] = masuk[k] === 'YA' ? 'YA' : '';
-    else if (k === 'harga_jual') x[k] = uang_(masuk[k]);
     else if (k === 'urutan') x[k] = Number(masuk[k]) || 0;
     else x[k] = teks_(masuk[k], 80);
   });
@@ -778,6 +888,5 @@ function isiAwal_() {
   chart.forEach(function (c) { c[3].forEach(function (x, i) { detail.push({ size_chart_id: c[0], kelompok: x[0], ukuran: x[1], lebar: x[2], panjang: x[3], usia: x[4] || '', urutan: i + 1 }); }); });
   tulisSemua_('SizeChartDetail', detail);
   tulisSemua_('Vendor', [{ id: 'vendorxraparel', nama: 'XR Aparel', size_chart_id: 'chartxraparel', aktif: 'YA' }, { id: 'vendorlosco', nama: 'Losco', size_chart_id: 'chartlosco', aktif: 'YA' }]);
-  tulisSemua_('KategoriHarga', [{ id: id_(), nama: 'Fullset Tangan Pendek', harga_jual: 0, aktif: 'YA' }]);
   tulisSemua_('SizeChart', chart.map(function (c) { return { id: c[0], nama: c[1], toleransi: c[2] }; }));
 }
