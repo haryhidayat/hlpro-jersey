@@ -30,6 +30,7 @@ const IKON = {
   unduh: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
   salin: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4V4h11v1"/>',
   tempel: '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5V3h6v2M9 12h6M9 16h4"/>',
+  urung: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', ulang: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>', bawah: '<path d="M12 4v14M6 12l6 6 6-6"/>',
   tambah: '<path d="M12 5v14M5 12h14"/>', cek: '<path d="m5 12 5 5 9-10"/>', silang: '<path d="M6 6l12 12M18 6 6 18"/>',
   kunci: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   buka: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',

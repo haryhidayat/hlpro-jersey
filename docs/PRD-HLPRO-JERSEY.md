@@ -292,6 +292,8 @@ Urutan kolom tetap:
 
 - Pesanan yang sudah dibatalkan bisa dihapus permanen beserta pemain, pembayaran, dan berkas desainnya.
 
+- Tabel pemain (admin dan PJ) bekerja seperti spreadsheet: blok sel, Ctrl+C/X/V/D/R/Z/Y/A, Delete, F2, tarik pojok untuk mengisi, dan menu klik kanan untuk duplikat, sisip, atau hapus baris. Pemain yang sudah lunas tidak bisa terhapus.
+
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.

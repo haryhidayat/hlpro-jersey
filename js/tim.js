@@ -43,7 +43,7 @@ function gambarPJ() {
   tampilkan($('#app'), h`<div class="publik">${kepala()}<main id="utama" class="tim">${kepalaTim(d, jejakStatus(d.status))}
     <section class="kartu bidang"><div class="bidang-kepala"><div><h2>Daftar pemain</h2>${d.terkunci ? h`<p class="lencana hitam">${ikon('kunci')} Dikunci HLPRO</p>` : h`<button type="button" class="simpan" id="simpan" data-a="simpanPJ" aria-live="polite"></button>`}</div>
       <div class="alat"><button class="tombol sekunder" data-a="chartPJ">${ikon('penggaris')} Panduan ukuran</button>${d.terkunci ? '' : h`<button class="tombol sekunder" data-a="tempelPJ">${ikon('tempel')} Tempel data</button>`}<button class="tombol sekunder" data-a="salinPJ">${ikon('salin')} Salin</button></div></div>
-      ${d.terkunci ? h`<p class="catatan">Data sudah masuk tahap cetak, jadi tidak bisa diubah. Anda masih bisa menyalinnya.</p>${tabelBaca(d.pemain, true)}` : h`<p class="catatan">Isi langsung di tabel atau tempel dari spreadsheet. Perubahan tersimpan otomatis.</p><div id="grid"></div>`}</section>
+      ${d.terkunci ? h`<p class="catatan">Data sudah masuk tahap cetak, jadi tidak bisa diubah. Anda masih bisa menyalinnya.</p>${tabelBaca(d.pemain, true)}` : h`<p class="catatan">Isi seperti di spreadsheet, atau tempel dari Excel dan Google Sheets. Perubahan tersimpan otomatis.</p><div id="grid"></div>`}</section>
     <section class="kartu bidang" id="statPJ"></section></main></div>`);
   segarStatPJ();
   if (d.terkunci) return;
