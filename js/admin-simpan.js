@@ -57,7 +57,7 @@ function gantiData(fn) {
 Admin.serap = (r, dariPemain) => {
   if (!Admin.data || !r?.data) return;
   if (r.data.versi) { if (Antrean.isi.length) Antrean.basi = true; else gantiData(() => { Admin.data = r.data; Admin.simpanCache(); }); return; }
-  if (r.data.hapus || r.data.keluar) return;
+  if (r.data.hapus || r.data.keluar || r.data.saldo) return;
   const id = r.data.pesanan.id, lokal = Admin.pesanan(id), sp = penyimpanAktif?.id === id ? penyimpanAktif : null;
   // Masih ada perubahan lain untuk tim ini: tunggu balasan terakhir supaya layar tidak mundur sebentar
   if (lokal && Antrean.isi.some(x => x.id === id)) { lokal.revisi = r.data.pesanan.revisi; return; }

@@ -364,4 +364,4 @@ body:has(.palang-bayar:not([hidden])) #toast { bottom: 96px; }
 /* ---------- pengeluaran lain ---------- */
 .form-keluar .pilihan label { margin-bottom: 6px; } .form-keluar:not(:has([value=LAIN]:checked)) .jenis-lain { display: none; }
 .riwayat.keluar li { gap: 2px; } .riwayat.keluar li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .riwayat.keluar .n { white-space: nowrap; margin: 0 6px; font-variant-numeric: tabular-nums; } .riwayat.keluar + .tagihan { margin-top: 18px; }
-@media (max-width: 959px) { .dua-bidang:has(.form-keluar) { display: flex; flex-direction: column; } .dua-bidang:has(.form-keluar) > :last-child { order: -1; } }
+@media (max-width: 959px) { .dua-bidang:has(.form-keluar, .isian-dulu) { display: flex; flex-direction: column; } .dua-bidang:has(.form-keluar, .isian-dulu) > :last-child { order: -1; } }

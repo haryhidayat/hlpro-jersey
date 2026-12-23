@@ -27,7 +27,7 @@ AKSI.batalkan = async b => { if (await konfirmasi('Batalkan pesanan ini?', 'Link
 AKSI.hapusPesanan = async b => {
   if (Admin.data.versi < 5) return toast('Pasang Kode.gs terbaru dulu supaya pesanan bisa dihapus.', 'galat');
   const p = Admin.pesanan(b.dataset.id), n = Admin.pemain(p.id).length, bayar = ['bayarTim', 'bayarVendor', 'keluar'].some(t => Admin.data[t]?.some(x => x.pesanan_id === p.id && x.batal !== 'YA'));
-  if (!await konfirmasi(`Hapus ${p.nama_tim}?`, `Pesanan${n ? `, ${n} pemain` : ''}${bayar ? ', dan catatan pembayaran serta pengeluarannya' : ''} dihapus permanen dan tidak bisa dikembalikan.`, 'Hapus permanen', 'Kembali')) return;
+  if (!await konfirmasi(`Hapus ${p.nama_tim}?`, `Pesanan${n ? `, ${n} pemain` : ''}${bayar ? ', dan catatan pembayaran serta pengeluarannya' : ''} dihapus permanen dan tidak bisa dikembalikan.${bayar ? ' Saldo ikut menyesuaikan.' : ''}`, 'Hapus permanen', 'Kembali')) return;
   Admin.cepat('pesanan.hapus', { id: p.id }, 'Penghapusan'); location.hash = '#/admin/pesanan';
 };
 AKSI.setStatus = b => { if (b.getAttribute('aria-pressed') === 'true') return; simpanCepat('pesanan.status', { id: b.dataset.id, status: b.dataset.s }, 'Status'); };

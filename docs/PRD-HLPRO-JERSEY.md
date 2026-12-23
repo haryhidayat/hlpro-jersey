@@ -117,6 +117,7 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | `PembayaranTim` | `id`, `pesanan_id`, `pemain_id` (opsional), `jenis` (`DP`/`PELUNASAN`), `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
 | `PembayaranVendor` | `id`, `pesanan_id`, `vendor_id`, `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
 | `Pengeluaran` | `id`, `pesanan_id` (kosong = umum), `kategori`, `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
+| `Saldo` | `id`, `jenis` (`TARIK`/`TAMBAH`), `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
 | `Vendor` | `id`, `nama`, `size_chart_id`, `aktif` |
 | `SizeChart` | `id`, `nama`, `toleransi` |
 | `SizeChartDetail` | `size_chart_id`, `kelompok`, `ukuran`, `lebar`, `panjang`, `usia`, `urutan` |
@@ -159,6 +160,7 @@ Toleransi 1–3 cm tertulis pada chart XR Aparel. Chart merah-putih tidak bermer
 | Sisa tagihan tim | Total tagihan tim − uang masuk |
 | Tagihan vendor | Jumlah `harga_modal` semua pemain |
 | Sisa utang vendor | Tagihan vendor − jumlah `PembayaranVendor` yang tidak batal |
+| Saldo saat ini | Uang masuk + tambah saldo − dibayar ke vendor − pengeluaran lain − penarikan saldo |
 | Keuntungan | Total tagihan tim − tagihan vendor − pengeluaran lain (milik tim, dan yang umum untuk keuntungan keseluruhan) |
 
 Pesanan `BARU` dan `BATAL` tidak dihitung. Grafik bulanan memakai bulan pesanan dibuat **[Asumsi]**.
@@ -304,6 +306,8 @@ Urutan kolom tetap:
 - Tiap vendor bisa punya daftar ukuran anak yang dihargai dewasa. Pesanan baru menyalinnya, dan tiap tim bisa mengubahnya di tab Harga.
 
 - Pengeluaran lain (ongkir, komisi PJ, iklan, atau nama sendiri) dicatat di Keuangan > Pengeluaran, untuk satu tim atau umum. Bisa diubah dan dihapus, masuk ke laporan, dan tidak pernah tampil di nota, link PJ, atau link sublim.
+
+- Keuangan > Saldo menunjukkan uang yang seharusnya ada sekarang, terbagi rekening dan cash. Pemilik bisa mencatat tarik saldo atau tambah saldo; keduanya tidak mengubah keuntungan.
 
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.

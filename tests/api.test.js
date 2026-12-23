@@ -176,3 +176,10 @@ test('pengeluaran lain: catat, ubah, hapus, tidak bocor, dan ikut terhapus bersa
   assert.ok(adm('keluar.hapus', { keluar_id: 'keluar00001' }).success); assert.equal(boot().keluar[0].batal, 'YA'); assert.ok(!kirim(1).success);
   adm('pesanan.status', { id: b.id, status: 'BATAL' }); adm('pesanan.hapus', { id: b.id }); assert.deepEqual(boot().keluar.map(x => x.pesanan_id), [a.id, '']);
 });
+test('saldo: tarik, tambah, ubah, hapus, dan tidak bisa diakses tanpa sesi', () => {
+  const { g, adm, boot } = siap(), isi = (n, x) => ({ saldo_id: 'saldo00000' + n, jenis: 'TARIK', jumlah: 300, tanggal: '2026-12-01', metode: 'CASH', catatan: 'gaji', ...x }), kirim = (n, x) => adm('saldo.simpan', isi(n, x));
+  assert.ok(kirim(1).success); assert.ok(kirim(1, { jumlah: 200 }).success); assert.ok(kirim(2, { jenis: 'TAMBAH', metode: 'TF' }).success);
+  assert.deepEqual(boot().saldo.map(x => [x.jenis, x.jumlah, x.metode]), [['TARIK', 200, 'CASH'], ['TAMBAH', 300, 'TF']]);
+  [{ jumlah: 0 }, { jumlah: -1 }, { jenis: 'LAIN' }, { saldo_id: 'x' }].forEach(x => assert.ok(!kirim(3, x).success)); assert.ok(!g.api('saldo.simpan', isi(4)).success);
+  assert.ok(adm('saldo.hapus', { saldo_id: 'saldo000001' }).success); assert.ok(!kirim(1).success); assert.deepEqual(boot().saldo.map(x => x.batal), ['YA', '']);
+});

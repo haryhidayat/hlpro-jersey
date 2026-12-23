@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 9; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 10; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -28,6 +28,7 @@ const SKEMA = {
   PembayaranTim: ['id', 'pesanan_id', 'pemain_id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   PembayaranVendor: ['id', 'pesanan_id', 'vendor_id', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   Pengeluaran: ['id', 'pesanan_id', 'kategori', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'], // pesanan_id kosong = pengeluaran umum
+  Saldo: ['id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'], // jenis: TARIK atau TAMBAH
   Vendor: ['id', 'nama', 'size_chart_id', 'aktif', 'anak_dewasa'], // anak_dewasa: ukuran anak yang dihargai dewasa, misalnya 2XL
   SizeChart: ['id', 'nama', 'toleransi'],
   SizeChartDetail: ['size_chart_id', 'kelompok', 'ukuran', '#lebar', '#panjang', 'usia', '#urutan'],
@@ -92,6 +93,8 @@ const RUTE = {
   'bayar.batal': { fn: bayarBatal_, admin: true, tulis: true },
   'keluar.simpan': { fn: keluarSimpan_, admin: true, tulis: true },
   'keluar.hapus': { fn: keluarHapus_, admin: true, tulis: true },
+  'saldo.simpan': { fn: saldoSimpan_, admin: true, tulis: true },
+  'saldo.hapus': { fn: saldoHapus_, admin: true, tulis: true },
   'master.simpan': { fn: masterSimpan_, admin: true, tulis: true },
   'chart.simpan': { fn: chartSimpan_, admin: true, tulis: true },
   'katalog.unggah': { fn: katalogUnggah_, admin: true, tulis: true },
@@ -549,7 +552,7 @@ function pasangSandi_(sandi) { const salt = acak_(32); PROPS.setProperties({ ADM
 // ============================================================
 function adminBoot_() {
   return ok_({
-    versi: VERSI, pesanan: baca_('Pesanan'), pemain: baca_('Pemain'), bayarTim: baca_('PembayaranTim'), bayarVendor: baca_('PembayaranVendor'), keluar: baca_('Pengeluaran'),
+    versi: VERSI, pesanan: baca_('Pesanan'), pemain: baca_('Pemain'), bayarTim: baca_('PembayaranTim'), bayarVendor: baca_('PembayaranVendor'), keluar: baca_('Pengeluaran'), saldo: baca_('Saldo'),
     vendor: baca_('Vendor'), chart: baca_('SizeChart'), chartDetail: baca_('SizeChartDetail'), kategori: baca_('KategoriHarga'), item: baca_('ItemHarga'), hargaItem: baca_('HargaItem'), katalog: baca_('Katalog'),
     setelan: { email: prop_('EMAIL_ADMIN'), sandiAwal: prop_('SANDI_AWAL') === '1' }
   });
@@ -916,6 +919,24 @@ function keluarHapus_(d) {
   x.batal = 'YA'; simpan_('Pengeluaran');
   log_('ADMIN', 'HAPUS_PENGELUARAN', x.pesanan_id, x.kategori + ' Rp' + x.jumlah);
   return ok_({ keluar: x }, 'Pengeluaran dihapus.');
+}
+/** Uang yang diambil pemilik atau ditambahkan ke kas. Tidak memengaruhi keuntungan. */
+function saldoSimpan_(d) {
+  const id = String(d.saldo_id || ''), jumlah = uang_(d.jumlah) || tolak_('Jumlah wajib diisi.');
+  if (!/^[a-z0-9]{8,32}$/i.test(id) || ['TARIK', 'TAMBAH'].indexOf(d.jenis) < 0) tolak_('Catatan saldo tidak terbaca. Muat ulang halaman.');
+  let x = cari_('Saldo', id);
+  if (x && x.batal === 'YA') tolak_('Catatan saldo ini sudah dihapus.');
+  if (!x) { x = { id: id, batal: '' }; baca_('Saldo').push(x); }
+  x.jenis = d.jenis; x.tanggal = tgl_(d.tanggal) || hariIni_(); x.jumlah = jumlah; x.metode = metode_(d.metode); x.catatan = teks_(d.catatan, 120);
+  simpan_('Saldo');
+  log_('ADMIN', 'SALDO_' + x.jenis, '', 'Rp' + jumlah);
+  return ok_({ saldo: x }, 'Saldo diperbarui.');
+}
+function saldoHapus_(d) {
+  const x = cari_('Saldo', String(d.saldo_id)) || tolak_('Catatan saldo tidak ditemukan.');
+  x.batal = 'YA'; simpan_('Saldo');
+  log_('ADMIN', 'HAPUS_SALDO', '', x.jenis + ' Rp' + x.jumlah);
+  return ok_({ saldo: x }, 'Catatan saldo dihapus.');
 }
 
 // ============================================================
