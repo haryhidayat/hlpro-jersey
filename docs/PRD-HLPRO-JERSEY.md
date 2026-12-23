@@ -4,9 +4,9 @@ Sistem web pengelolaan pemesanan jersey berbasis Google Apps Script.
 
 | | |
 |---|---|
-| Versi | 1.0 |
-| Status | Menunggu persetujuan pemilik |
-| Platform | Google Apps Script, Google Sheets, Google Drive, Gmail |
+| Versi | 1.1 |
+| Status | Disetujui, sudah dibangun |
+| Platform | Tampilan di GitHub Pages; server di Google Apps Script, Sheets, Drive, Gmail |
 | Aset | `docs/referensi/` (logo, referensi UI, size chart vendor) |
 
 Bagian bertanda **[Asumsi]** adalah keputusan penyusun yang belum dinyatakan langsung oleh pemilik. Semuanya dirangkum di bagian 9.
@@ -112,7 +112,7 @@ Skala: sekitar 15 tim per tahun, dengan satu admin.
 | `PembayaranTim` | `id`, `pesanan_id`, `pemain_id` (opsional), `jenis` (`DP`/`PELUNASAN`), `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
 | `PembayaranVendor` | `id`, `pesanan_id`, `vendor_id`, `tanggal`, `jumlah`, `metode`, `catatan`, `batal` |
 | `Vendor` | `id`, `nama`, `size_chart_id`, `aktif` |
-| `SizeChart` | `id`, `nama`, `toleransi`, `gambar_file_id` |
+| `SizeChart` | `id`, `nama`, `toleransi` |
 | `SizeChartDetail` | `size_chart_id`, `kelompok`, `ukuran`, `lebar`, `panjang`, `usia`, `urutan` |
 | `KategoriHarga` | `id`, `nama`, `harga_jual`, `aktif`; contoh: Fullset Tangan Pendek |
 | `Katalog` | `id`, `nama`, `file_id`, `urutan`, `aktif` |
@@ -160,9 +160,7 @@ Pesanan `BARU` dan `BATAL` tidak dihitung. Grafik bulanan memakai bulan pesanan 
 ```
 HLPRO JERSEY/
 ├── Katalog/          gambar desain HLPRO
-├── Desain Pemesan/   unggahan dari halaman publik
-├── Size Chart/
-└── Nota/             PDF per pesanan
+└── Desain Pemesan/   unggahan dari halaman publik
 ```
 
 Hanya gambar katalog yang boleh dibagikan lewat link. Desain pemesan dikirim melalui server setelah link diperiksa.
@@ -292,9 +290,8 @@ Urutan kolom tetap:
 | Satu proses maksimal 6 menit | Tidak menjadi masalah pada skala ini |
 | Kuota email harian | Hanya satu email per pesanan baru |
 | Pembukaan pertama bisa beberapa detik | Tampilkan logo dan kerangka halaman |
-| Aplikasi berjalan di dalam bingkai (iframe) | Siapkan cara salin cadangan bila izin clipboard ditolak |
-| Google dapat menampilkan keterangan "dibuat oleh pengguna Apps Script" | Diterima di versi 1 |
-| Browser dengan beberapa akun Google kadang gagal membuka web app | Beri petunjuk membuka di mode samaran |
+| Browser dapat menolak izin salin otomatis | Tersedia cara salin manual |
+| Kode tampilan di GitHub Pages terbuka untuk umum | Tidak ada data atau rahasia di dalamnya; semua pemeriksaan akses di server |
 
 ### Aksesibilitas & perangkat
 - Berfungsi penuh di HP (mulai lebar 360 px) dan laptop, termasuk Panel Admin.
@@ -326,17 +323,18 @@ Nuansa **merah sporty dengan logo hitam dibalut merah**. Tata letak mengambil se
 
 | Halaman | Alamat | HP | Laptop |
 |---|---|---|---|
-| Pemesanan | `/exec` | Langkah bertahap | Katalog dan formulir berdampingan |
-| PJ | `?page=tim&t=TOKEN` | Tabel geser, kolom nama menempel | Tabel penuh |
-| Sublim | `?page=sublim&t=TOKEN` | Statistik lalu tabel | Desain dan statistik di samping tabel |
-| Admin | `?page=admin` | Menu bawah | Menu samping |
+| Pemesanan | `#/` | Langkah bertahap | Katalog dan formulir berdampingan |
+| PJ | `#/tim/TOKEN` | Tabel geser, kolom nama menempel | Tabel penuh |
+| Sublim | `#/sublim/TOKEN` | Statistik lalu tabel | Desain dan statistik di samping tabel |
+| Admin | `#/admin` | Menu bawah | Menu samping |
 
 Menu admin: Ringkasan, Pesanan, Vendor, Laporan, Pengaturan.
 
 ### 7.3 Struktur berkas
-- `Kode.gs`: rute halaman, pemeriksaan akses, dan fungsi data
-- `Index.html`, `Stylesheet.html`, `JavaScript.html`: antarmuka
-- Komunikasi memakai `google.script.run`
+- `index.html`, `css/`, `js/`, `assets/`: tampilan, disajikan GitHub Pages
+- `backend/Kode.gs`: server JSON di Google Apps Script
+- Komunikasi memakai `fetch` (POST, `text/plain`)
+- Excel dan PDF dibuat langsung di browser
 
 ### 7.4 Alur utama
 
@@ -354,17 +352,11 @@ Admin catat pembayaran tim dan vendor
 SELESAI → DIAMBIL → masuk laporan
 ```
 
-### 7.5 Fungsi server
+### 7.5 Rute server
 
-| Fungsi | Akses |
-|---|---|
-| `getKatalogPublik`, `buatPesananPublik` | Publik |
-| `getDataPJ`, `simpanPemainPJ` | Token PJ |
-| `getDataSublim` | Token sublim |
-| `loginAdmin`, `logoutAdmin` | Publik, dibatasi |
-| `getRingkasan`, `getPesanan`, `buatPesananAdmin`, `setujuiPesanan`, `ubahStatus`, `kunciData`, `gantiToken` | Admin |
-| `simpanPemainAdmin`, `catatPembayaranTim`, `setLunasPemain`, `lunasSemua`, `catatPembayaranVendor` | Admin |
-| `buatNotaPdf`, `getLaporan`, `eksporLaporan`, `simpanPengaturan` | Admin |
+Daftar rute dan hak aksesnya ada di konstanta `RUTE` pada `backend/Kode.gs`.
+
+---
 
 ## 8. Rencana Deployment & Pengujian
 
