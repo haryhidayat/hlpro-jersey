@@ -290,6 +290,8 @@ Urutan kolom tetap:
 - Tiap tim punya desain jersey player dan desain kiper (opsional), terlihat di admin, link PJ, dan link sublim.
 - Setelah tombol simpan ditekan, layar langsung berubah dan proses kirim tampil di atas layar. Bila internet putus, perubahan bisa dicoba lagi tanpa tercatat dua kali.
 
+- Pesanan yang sudah dibatalkan bisa dihapus permanen beserta pemain, pembayaran, dan berkas desainnya.
+
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.

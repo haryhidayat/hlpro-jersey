@@ -9,7 +9,7 @@ function detailPesanan(id, tab) {
   if (!p) return h`<p class="kosong">Pesanan tidak ditemukan. <a href="#/admin/pesanan">Kembali ke daftar pesanan</a></p>`;
   const kepalaP = h`<a class="balik" href="#/admin/pesanan">${ikon('kembali')} Pesanan</a><section class="tim-kepala admin-tim">${kotakDesain(Admin.data.versi >= 4 && p.status !== 'BATAL' ? (p.kiper_sumber ? 'ADA' : 'TAMBAH') : p.kiper_sumber ? 'ADA' : '', p.id)}<div class="tim-info"><p class="kode-kecil">${p.kode}</p><h1>${p.nama_tim}</h1>${p.tgl_masuk_vendor ? h`<p class="tim-tgl">${ikon('kalender')} ${ketVendor(p)}</p>` : ''}`;
   if (p.status === 'BARU') return h`${kepalaP}${lencanaStatus('BARU')}</div></section><div class="dua-bidang"><section class="bidang"><h2>Data pemesan</h2><div class="kartu">${infoTim(p)}</div></section><section class="bidang"><h2>Setujui pesanan</h2><form class="kartu" data-f="setujui" novalidate><input type="hidden" name="id" value="${p.id}">${isianProduksi({})}<div class="baris-tombol"><button type="button" class="tombol sekunder" data-a="batalkan" data-id="${p.id}">Tolak</button><button class="tombol">Setujui pesanan</button></div></form></section></div>`;
-  if (p.status === 'BATAL') return h`${kepalaP}${lencanaStatus('BATAL')}</div></section><section class="bidang"><div class="kartu">${infoTim(p)}<button class="tombol sekunder" data-a="setStatus" data-id="${p.id}" data-s="${p.vendor_id ? 'DESAIN' : 'BARU'}">Aktifkan lagi</button></div></section>`;
+  if (p.status === 'BATAL') return h`${kepalaP}${lencanaStatus('BATAL')}</div></section><section class="bidang"><div class="kartu">${infoTim(p)}<div class="baris-tombol kiri"><button class="tombol sekunder" data-a="setStatus" data-id="${p.id}" data-s="${p.vendor_id ? 'DESAIN' : 'BARU'}">Aktifkan lagi</button><button class="tombol" data-a="hapusPesanan" data-id="${p.id}">${ikon('hapus')} Hapus permanen</button></div></div></section>`;
   return h`${kepalaP}<div class="ubah-status" role="group" aria-label="Status pengerjaan">${TAHAP.map(s => h`<button data-a="setStatus" data-id="${p.id}" data-s="${s}" aria-pressed="${String(s === p.status)}">${STATUS[s]}</button>`)}</div></div></section>
   <div class="aksi-tim"><button class="tombol ${p.terkunci ? 'sekunder' : ''}" data-a="kunci" data-id="${p.id}">${ikon(p.terkunci ? 'buka' : 'kunci')} ${p.terkunci ? 'Buka kunci' : 'Kunci data'}</button><button class="tombol sekunder" data-a="link" data-id="${p.id}" data-jenis="pj">${ikon('tautan')} Link PJ</button><button class="tombol sekunder" data-a="link" data-id="${p.id}" data-jenis="sublim">${ikon('tautan')} Link sublim</button><a class="tombol sekunder" href="#/admin/keuangan/${p.id}">${ikon('dompet')} Keuangan</a></div>
   <nav class="tab" aria-label="Bagian pesanan">${TAB.map(t => h`<a href="#/admin/pesanan/${p.id}/${t[0]}" ${t[0] === tab ? mentah('aria-current="page"') : ''}>${t[1]}</a>`)}</nav>
@@ -23,7 +23,13 @@ UBAH.pilihVendor = el => { const v = Admin.data.vendor.find(x => x.id === el.val
 /** Ubah layar, kirim di belakang, lalu gambar ulang. */
 const simpanCepat = (action, data, label, setelah) => { Admin.cepat(action, data, label, setelah); Admin.gambar(); };
 FORM.setujui = (v, f) => { if (periksaForm(f)) simpanCepat('pesanan.setujui', rapikanHarga(v), 'Persetujuan'); };
-AKSI.batalkan = async b => { if (await konfirmasi('Batalkan pesanan ini?', 'Link PJ dan sublim berhenti berlaku. Pesanan tidak dihitung di laporan, dan bisa diaktifkan lagi nanti.', 'Batalkan pesanan', 'Kembali')) simpanCepat('pesanan.status', { id: b.dataset.id, status: 'BATAL' }, 'Status'); };
+AKSI.batalkan = async b => { if (await konfirmasi('Batalkan pesanan ini?', 'Link PJ dan sublim berhenti berlaku. Pesanan tidak dihitung di laporan, dan bisa diaktifkan lagi atau dihapus permanen nanti.', 'Batalkan pesanan', 'Kembali')) simpanCepat('pesanan.status', { id: b.dataset.id, status: 'BATAL' }, 'Status'); };
+AKSI.hapusPesanan = async b => {
+  if (Admin.data.versi < 5) return toast('Pasang Kode.gs terbaru dulu supaya pesanan bisa dihapus.', 'galat');
+  const p = Admin.pesanan(b.dataset.id), n = Admin.pemain(p.id).length, bayar = ['bayarTim', 'bayarVendor'].some(t => Admin.data[t].some(x => x.pesanan_id === p.id && x.batal !== 'YA'));
+  if (!await konfirmasi(`Hapus ${p.nama_tim}?`, `Pesanan${n ? `, ${n} pemain` : ''}${bayar ? ', dan catatan pembayarannya' : ''} dihapus permanen dan tidak bisa dikembalikan.`, 'Hapus permanen', 'Kembali')) return;
+  Admin.cepat('pesanan.hapus', { id: p.id }, 'Penghapusan'); location.hash = '#/admin/pesanan';
+};
 AKSI.setStatus = b => { if (b.getAttribute('aria-pressed') === 'true') return; simpanCepat('pesanan.status', { id: b.dataset.id, status: b.dataset.s }, 'Status'); };
 
 /** Pastikan isian tabel sudah terkirim sebelum aksi lain. */

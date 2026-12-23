@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 4; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 5; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -75,6 +75,7 @@ const RUTE = {
   'pesanan.ubah': { fn: pesananUbah_, admin: true, tulis: true },
   'pesanan.vendor': { fn: pesananVendor_, admin: true, tulis: true },
   'pesanan.status': { fn: pesananStatus_, admin: true, tulis: true },
+  'pesanan.hapus': { fn: pesananHapus_, admin: true, tulis: true },
   'pesanan.kunci': { fn: pesananKunci_, admin: true, tulis: true },
   'pesanan.gantiLink': { fn: pesananGantiLink_, admin: true, tulis: true },
   'pemain.simpan': { fn: pemainSimpanAdmin_, admin: true, tulis: true },
@@ -626,6 +627,21 @@ function pesananStatus_(d) {
   simpan_('Pesanan');
   log_('ADMIN', 'STATUS', p.id, s);
   return irisan_(p, 'Status diperbarui.');
+}
+/** Hapus permanen, hanya untuk pesanan yang sudah dibatalkan. Berkas desainnya masuk Sampah Drive. */
+function pesananHapus_(d) {
+  const p = pesananWajib_(d.id);
+  if (p.status !== 'BATAL') tolak_('Batalkan pesanan ini dulu sebelum dihapus.');
+  ['Pemain', 'PembayaranTim', 'PembayaranVendor'].forEach(function (t) {
+    const semua = baca_(t), sisa = semua.filter(function (x) { return x.pesanan_id !== p.id; });
+    if (sisa.length !== semua.length) tulisSemua_(t, sisa);
+  });
+  tulisSemua_('Pesanan', baca_('Pesanan').filter(function (x) { return x.id !== p.id; }));
+  [p.desain_file_id, p.kiper_file_id].filter(Boolean).forEach(function (id) {
+    try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { console.error('Berkas desain gagal dibuang: ' + e.message); }
+  });
+  log_('ADMIN', 'PESANAN_HAPUS', p.id, p.kode + ' ' + p.nama_tim);
+  return ok_({ hapus: p.id }, 'Pesanan dihapus.');
 }
 function pesananVendor_(d) {
   const p = pesananWajib_(d.id), masuk = tgl_(d.tgl_masuk_vendor), selesai = tgl_(d.tgl_selesai_vendor), nilai = Number(d.nilai_vendor) || 0;

@@ -57,6 +57,7 @@ function gantiData(fn) {
 Admin.serap = (r, dariPemain) => {
   if (!Admin.data || !r?.data) return;
   if (r.data.versi) { if (Antrean.isi.length) Antrean.basi = true; else gantiData(() => { Admin.data = r.data; Admin.simpanCache(); }); return; }
+  if (r.data.hapus) return;
   const id = r.data.pesanan.id, lokal = Admin.pesanan(id), sp = penyimpanAktif?.id === id ? penyimpanAktif : null;
   // Masih ada perubahan lain untuk tim ini: tunggu balasan terakhir supaya layar tidak mundur sebentar
   if (lokal && Antrean.isi.some(x => x.id === id)) { lokal.revisi = r.data.pesanan.revisi; return; }
@@ -108,6 +109,7 @@ const LOKAL = {
   'pesanan.setujui'(d, p) { produksiLokal(p, d); pasangHargaLokal(p, d); p.status = 'DESAIN'; },
   'pesanan.ubah'(d, p) { timLokal(p, d); desainLokal(p, d); if (p.status !== 'BARU') produksiLokal(p, d); },
   'pesanan.status'(d, p) { p.status = d.status; if (d.status === 'PRODUKSI') p.tgl_masuk_vendor ||= hariIni(); if (d.status === 'SELESAI') p.tgl_selesai_vendor ||= hariIni(); },
+  'pesanan.hapus'(d) { const D = Admin.data; D.pesanan = D.pesanan.filter(x => x.id !== d.id); ['pemain', 'bayarTim', 'bayarVendor'].forEach(t => { D[t] = D[t].filter(x => x.pesanan_id !== d.id); }); },
   'pesanan.vendor'(d, p) { Object.assign(p, { tgl_masuk_vendor: d.tgl_masuk_vendor, tgl_selesai_vendor: d.tgl_selesai_vendor, nilai_vendor: d.nilai_vendor }); },
   'pesanan.kunci'(d, p) { p.terkunci = d.kunci ? 'YA' : ''; },
   'harga.simpan'(d, p) { if (!daftarHarga(p)) return; pasangHargaLokal(p, d); hitungLokal(p); },

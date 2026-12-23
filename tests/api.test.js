@@ -127,3 +127,11 @@ test('simpanan yang terkirim ulang tidak tercatat dua kali', () => {
   const r = kirim('pesanan.buat', { nama_tim: 'Kilat', vendor_id: 'vendorlosco', id_baru: 'abcdef1234567890' }, 'b'.repeat(20)); assert.equal(r.data.pesanan.id, 'abcdef1234567890');
   assert.notEqual(kirim('pesanan.buat', { nama_tim: 'Lain', vendor_id: 'vendorlosco', id_baru: 'abcdef1234567890' }, 'c'.repeat(20)).data.pesanan.id, 'abcdef1234567890');
 });
+test('hapus permanen hanya untuk pesanan batal, dan tim lain tidak tersentuh', () => {
+  const { g, adm, pesan, setuju, boot } = siap(), a = pesan({ kiper_file: TIM.file }), b = pesan();
+  [a, b].forEach((p, i) => { setuju(p.id); g.api('pj.simpan', { t: p.token_pj, revisi: 1, pemain: [orang(i + 1)] }); adm('bayar.tim', { id: p.id, jumlah: 1000 }); adm('bayar.vendor', { id: p.id, jumlah: 500 }); });
+  assert.match(adm('pesanan.hapus', { id: a.id }).message, /Batalkan/); assert.equal(boot().pesanan.length, 2);
+  adm('pesanan.status', { id: a.id, status: 'BATAL' }); assert.ok(adm('pesanan.hapus', { id: a.id }).success);
+  const d = boot(); assert.deepEqual([d.pesanan, d.pemain, d.bayarTim, d.bayarVendor].map(t => t.map(x => x.pesanan_id || x.id)), [[b.id], [b.id], [b.id], [b.id]]);
+  assert.equal(Object.values(g.berkas).filter(f => f.sampah).length, 2); assert.equal(g.api('pj.ambil', { t: a.token_pj }).code, 'LINK'); assert.ok(!adm('pesanan.hapus', { id: a.id }).success);
+});

@@ -24,7 +24,7 @@ module.exports = function buat() {
   const Buku = id => { const lembar = [Sheet('Sheet1')]; return { getId: () => id, getUrl: () => 'https://contoh/' + id, getSheetByName: n => lembar.find(s => s.nama === n) || null, insertSheet: n => { const s = Sheet(n); lembar.push(s); return s; }, getSheets: () => lembar, deleteSheet: s => lembar.splice(lembar.indexOf(s), 1), lembar }; };
   const Blob = (b, m, n) => ({ getBytes: () => b, getContentType: () => m, getName: () => n });
   const Folder = id => ({ getId: () => id, createFolder: () => Folder(crypto.randomUUID()), createFile: b => { const i = 'f' + crypto.randomUUID(); berkas[i] = { blob: b, publik: false }; return File(i); } });
-  const File = i => ({ getId: () => i, getBlob: () => berkas[i].blob, moveTo: () => {}, setSharing: () => { berkas[i].publik = true; } });
+  const File = i => ({ getId: () => i, getBlob: () => berkas[i].blob, moveTo: () => {}, setSharing: () => { berkas[i].publik = true; }, setTrashed: v => { berkas[i].sampah = v; } });
   const layanan = () => ({
     console: { error: (...a) => log.push(a.join(' ')) }, Logger: { log: s => log.push(String(s)) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = String(v); }, setProperties: o => Object.assign(props, o) }) },
