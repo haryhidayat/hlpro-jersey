@@ -56,7 +56,7 @@ test('tanggal vendor terisi otomatis, bisa dibetulkan, dan divalidasi', () => {
 test('spreadsheet versi lama ditambah kolom tanpa mengubah data', () => {
   const { g, pesan, boot } = siap(), p = pesan(), sh = g.buku.ss1.getSheetByName('Pesanan');
   sh.d.forEach(b => b.splice(24)); sh.f.forEach(b => b.splice(24)); sh.kolom = 26; sh.d[1][5] = '2027-02-01'; delete g.props.SKEMA_VERSI;
-  const q = boot().pesanan[0]; assert.equal(q.kode, p.kode); assert.equal(q.dibuat_pada, p.dibuat_pada); assert.equal(q.tgl_masuk_vendor, ''); assert.equal(sh.kolom, 36); assert.equal(sh.d[0][32], 'cepat_modal');
+  const q = boot().pesanan[0]; assert.equal(q.kode, p.kode); assert.equal(q.dibuat_pada, p.dibuat_pada); assert.equal(q.tgl_masuk_vendor, ''); assert.equal(sh.kolom, 37); assert.equal(sh.d[0][32], 'cepat_modal');
   assert.ok(pesan().kode !== p.kode); assert.equal(boot().pesanan[0].tgl_dipakai, '2027-02-01');
 });
 test('harga dasar + tambahan, pemain berbeda, dan harga khusus', () => {
@@ -152,4 +152,17 @@ test('banyak centang sekali simpan: DP tidak dobel, bisa membatalkan, dan tidak 
   r = adm('lunas.banyak', { id: a.id, bayar: [id(1), id(4)], batal: [id(2)] }); assert.deepEqual(uang(r), [500000, 200000, 100000]); assert.equal(lunas(r), 'YA,,YA,YA');
   assert.ok(!adm('lunas.banyak', { id: a.id, bayar: [id(11)] }).success); assert.ok(!adm('lunas.banyak', { id: a.id }).success);
   assert.ok(boot().pemain.filter(x => x.pesanan_id === b.id).every(x => !x.lunas)); assert.ok(!g.api('lunas.banyak', { id: a.id, bayar: [id(2)] }).success);
+});
+test('ukuran anak tertentu dihargai dewasa: default vendor, per tim, pesanan lama tetap, dan ikut ganti vendor', () => {
+  const { g, adm, pesan, setuju, boot } = siap(), isi = [orang(1, { kelompok: 'ANAK', ukuran: 'XXL' }), orang(2, { kelompok: 'ANAK', ukuran: 'XL' }), orang(3)];
+  const buat = () => { const p = pesan(); setuju(p.id); return p; }, tulis = p => g.api('pj.simpan', { t: p.token_pj, revisi: boot().pesanan.find(x => x.id === p.id).revisi, pemain: isi.map(x => ({ ...x, id: x.id + p.id.slice(0, 4) })) });
+  const modal = p => boot().pemain.filter(x => x.pesanan_id === p.id).map(x => x.harga_modal), jual = p => boot().pemain.filter(x => x.pesanan_id === p.id).map(x => x.harga_jual);
+  const a = buat(); tulis(a); assert.deepEqual(modal(a), [130000, 130000, 150000]);
+  assert.ok(adm('harga.daftar', { baris: [], anak_dewasa: { vendorxraparel: ['XXL', '=1'] } }).success); assert.equal(boot().vendor[0].anak_dewasa, '2XL'); assert.deepEqual(modal(a), [130000, 130000, 150000]);
+  const b = buat(); tulis(b); assert.deepEqual(modal(b), [150000, 130000, 150000]); assert.deepEqual(jual(b), [200000, 180000, 200000]);
+  const { harga_modal: _, ...x } = boot().pesanan.find(y => y.id === a.id), harga = JSON.parse(x.daftar_harga);
+  const kirim = anak => adm('harga.simpan', { id: a.id, harga: Object.fromEntries(Object.entries(harga).map(([k, v]) => [k, { n: v.n, j: v.j, m: v.m }])), tambahan: [], anak_dewasa: anak });
+  kirim(['2XL', 'XL']); assert.deepEqual(modal(a), [150000, 150000, 150000]); kirim([]); assert.deepEqual(modal(a), [130000, 130000, 150000]); assert.equal(boot().pesanan.find(y => y.id === a.id).anak_dewasa, '-');
+  adm('master.simpan', { tabel: 'Vendor', baris: { id: 'vendorxraparel', nama: 'XR' } }); assert.equal(boot().vendor[0].anak_dewasa, '2XL');
+  adm('pesanan.ubah', { id: b.id, nama_tim: 'B', pj_nama: 'B', pj_wa: '081234567890', vendor_id: 'vendorlosco' }); assert.equal(boot().pesanan.find(y => y.id === b.id).anak_dewasa, '-');
 });

@@ -356,3 +356,7 @@ body:has(.palang-bayar:not([hidden])) #toast { bottom: 96px; }
 /* ---------- urutkan ---------- */
 .urut { display: inline-grid; place-items: center; width: 26px; height: 26px; margin: -4px -6px -4px 4px; border: 0; border-radius: 7px; background: none; color: #A39797; vertical-align: middle; cursor: pointer; } .urut .ikon { width: 15px; height: 15px; } .urut:hover { background: #E8DDDD; color: var(--teks); } .urut.aktif { background: var(--merah-lembut); color: var(--merah-tua); } .grid .k-nomor_punggung { width: 158px; }
 @media (pointer: coarse) { .urut { width: 34px; height: 34px; margin-block: -8px; } }
+.judul-anak { margin: 26px 0 4px; } .ukuran-anak { margin-top: 12px; } .ukuran-anak label { margin-bottom: 6px; } .ukuran-anak span { min-width: 48px; justify-content: center; }
+/* Panah di tepi kanan, supaya bagian tengah judul tetap untuk memilih kolom */
+.grid thead th:has(.urut) { padding-right: 36px; } .grid .urut { position: absolute; right: 4px; top: 50%; margin: -13px 0 0; }
+@media (pointer: coarse) { .grid thead th:has(.urut) { padding-right: 42px; } .grid .urut { margin-top: -17px; } }

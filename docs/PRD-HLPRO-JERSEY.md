@@ -300,6 +300,8 @@ Urutan kolom tetap:
 
 - Daftar pemain bisa diurutkan lewat panah di judul kolom. Di tabel yang bisa diisi urutannya tersimpan; di link sublim dan data terkunci hanya mengubah tampilan, salinan, dan Excel di layar itu.
 
+- Tiap vendor bisa punya daftar ukuran anak yang dihargai dewasa. Pesanan baru menyalinnya, dan tiap tim bisa mengubahnya di tab Harga.
+
 ### F9. Ringkasan Admin
 - Kartu: pesanan aktif, menunggu persetujuan, sedang di vendor, dan jersey dikerjakan. Kartu uang ada di menu Keuangan.
 - Daftar pesanan yang sedang dikerjakan, yang paling lama di vendor di urutan atas.

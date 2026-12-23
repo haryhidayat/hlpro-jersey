@@ -7,7 +7,7 @@
  */
 
 const APP_NAME = 'HLPRO JERSEY';
-const VERSI = 7; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
+const VERSI = 8; // naikkan setiap kali SKEMA berubah; kolom baru selalu ditaruh paling akhir
 const ZONA = 'Asia/Jakarta';
 const SESI_JAM = 6;
 const MAKS_FILE = 5 * 1024 * 1024;
@@ -21,13 +21,13 @@ const SKEMA = {
     'terkunci', 'token_pj', 'token_sublim', 'sumber', '#revisi', 'dibuat_pada', 'diperbarui_pada',
     'tgl_masuk_vendor', 'tgl_selesai_vendor', '#nilai_vendor',
     'daftar_harga', 'tambahan', 'cepat', 'cepat_per', 'cepat_jual', 'cepat_modal',
-    'kiper_sumber', 'kiper_katalog_id', 'kiper_file_id'],
+    'kiper_sumber', 'kiper_katalog_id', 'kiper_file_id', 'anak_dewasa'],
   Pemain: ['id', 'pesanan_id', '#urutan', 'nama_pemesan', 'nama_punggung', 'nomor_punggung', 'kelompok', 'ukuran', 'setelan', 'keterangan',
     'kategori_harga_id', '#harga_jual', '#harga_modal', 'lunas', 'metode_lunas', 'tgl_lunas',
     'tambahan_khusus', 'harga_manual', 'warna'],
   PembayaranTim: ['id', 'pesanan_id', 'pemain_id', 'jenis', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
   PembayaranVendor: ['id', 'pesanan_id', 'vendor_id', 'tanggal', '#jumlah', 'metode', 'catatan', 'batal'],
-  Vendor: ['id', 'nama', 'size_chart_id', 'aktif'],
+  Vendor: ['id', 'nama', 'size_chart_id', 'aktif', 'anak_dewasa'], // anak_dewasa: ukuran anak yang dihargai dewasa, misalnya 2XL
   SizeChart: ['id', 'nama', 'toleransi'],
   SizeChartDetail: ['size_chart_id', 'kelompok', 'ukuran', '#lebar', '#panjang', 'usia', '#urutan'],
   KategoriHarga: ['id', 'nama', '#harga_jual', 'aktif'],
@@ -607,7 +607,7 @@ function pesananUbah_(d) {
         // Biaya yang ditulis sendiri di pesanan ini tidak punya harga default, jadi angkanya dipertahankan
         if (daftar[id].d || cari_('ItemHarga', id)) daftar[id].m = h === null && (id === 'setelan' || id === 'atasan') ? hargaItem_(id + 'dewasa', p.vendor_id) : h;
       });
-      p.daftar_harga = JSON.stringify(daftar);
+      p.daftar_harga = JSON.stringify(daftar); p.anak_dewasa = anakDewasaVendor_(p.vendor_id);
       hitungUlang_(p);
       const khusus = pemainDari_(p.id).filter(function (x) { return x.harga_manual === 'YA'; }).length;
       pesan = 'Vendor diganti dan harga modal disesuaikan.' + (khusus ? ' Cek lagi ' + khusus + ' pemain dengan harga khusus.' : '') + (p.cepat === 'YA' ? ' Cek juga biaya percepatannya.' : '');
@@ -712,17 +712,25 @@ function pasangHarga_(p, d) {
   });
   p.daftar_harga = JSON.stringify(daftar);
   p.tambahan = idTambahan_(daftar, d.tambahan).join(',');
+  if (d.anak_dewasa !== undefined) p.anak_dewasa = ukuranAnakDewasa_(d.anak_dewasa) || '-';
+  else if (!Object.keys(lama).length) p.anak_dewasa = anakDewasaVendor_(p.vendor_id);
 }
+/** Daftar ukuran anak yang dihargai dewasa. Di pesanan: kosong = belum pernah diatur, '-' = tidak ada. */
+function ukuranAnakDewasa_(a) {
+  return (Array.isArray(a) ? a : []).slice(0, 20).map(normUkuran_).filter(function (u, i, s) { return /^[A-Z0-9]{1,10}$/.test(u) && s.indexOf(u) === i; }).join(',');
+}
+function anakDewasaVendor_(id) { return (cari_('Vendor', id) || {}).anak_dewasa || '-'; }
 /** Full set atau jersey only, anak atau dewasa. Pesanan lama hanya mengenal setelan dan atasan. */
-function idDasar_(daftar, x) {
-  const jenis = x.setelan === 'YA' ? 'setelan' : 'atasan', id = jenis + (x.kelompok === 'ANAK' ? 'anak' : 'dewasa');
+function idDasar_(p, daftar, x) {
+  const anak = x.kelompok === 'ANAK' && String(p.anak_dewasa || '').split(',').indexOf(normUkuran_(x.ukuran) || '?') < 0;
+  const jenis = x.setelan === 'YA' ? 'setelan' : 'atasan', id = jenis + (anak ? 'anak' : 'dewasa');
   return daftar[id] ? id : jenis;
 }
 function hitungHarga_(p, daftar, x) {
   if (x.harga_manual === 'YA') return;
   const khusus = x.tambahan_khusus || '', ids = khusus === 'TANPA' ? '' : khusus || p.tambahan || '';
   x.harga_jual = 0; x.harga_modal = 0;
-  [idDasar_(daftar, x)].concat(ids.split(',')).forEach(function (id) {
+  [idDasar_(p, daftar, x)].concat(ids.split(',')).forEach(function (id) {
     if (daftar[id]) { x.harga_jual += daftar[id].j || 0; x.harga_modal += daftar[id].m || 0; }
   });
 }
@@ -794,6 +802,10 @@ function hargaDaftar_(d) {
     });
   });
   items.forEach(function (x) { const n = x.nama.toLowerCase(); if (nama[n]) tolak_('Nama "' + x.nama + '" tertulis dua kali.'); nama[n] = 1; });
+  if (d.anak_dewasa) {
+    baca_('Vendor').forEach(function (v) { if (d.anak_dewasa[v.id]) v.anak_dewasa = ukuranAnakDewasa_(d.anak_dewasa[v.id]); });
+    simpan_('Vendor');
+  }
   simpan_('ItemHarga');
   tulisSemua_('HargaItem', Object.keys(harga).map(function (k) { return harga[k]; }));
   log_('ADMIN', 'DAFTAR_HARGA', '', items.length + ' item');

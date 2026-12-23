@@ -91,6 +91,7 @@ function pasangHargaLokal(p, d) {
   Object.entries(lama).forEach(([id, i]) => { if (!i.d && !daftar[id]) daftar[id] = i; });
   Object.entries(d.harga || {}).forEach(([id, b]) => { if (!daftar[id] && !b.n) return; daftar[id] ||= { d: 0 }; if (!daftar[id].d && b.n) daftar[id].n = b.n; daftar[id].j = b.j === '' ? null : b.j; daftar[id].m = b.m === '' ? null : b.m; });
   p.daftar_harga = JSON.stringify(daftar); p.tambahan = [...new Set(d.tambahan || [])].filter(id => daftar[id] && !daftar[id].d).join(',');
+  if (d.anak_dewasa) p.anak_dewasa = d.anak_dewasa.join(',') || '-'; else if (!Object.keys(lama).length) p.anak_dewasa = vendorAnak(p.vendor_id);
 }
 const timLokal = (p, d) => { ['nama_tim', 'pj_nama', 'pj_wa', 'catatan'].forEach(k => { p[k] = String(d[k] ?? '').trim(); }); p.perkiraan_jumlah = +d.perkiraan_jumlah || 0; };
 const produksiLokal = (p, d) => { p.vendor_id = d.vendor_id; p.size_chart_id = d.size_chart_id || Admin.data.vendor.find(v => v.id === d.vendor_id)?.size_chart_id || ''; };
@@ -135,6 +136,7 @@ const LOKAL = {
   'bayar.batal'(d) { const b = Admin.data[d.jenis === 'vendor' ? 'bayarVendor' : 'bayarTim'].find(x => x.id === d.bayar_id); b.batal = 'YA'; const x = b.pemain_id && Admin.data.pemain.find(y => y.id === b.pemain_id); if (x) x.lunas = x.metode_lunas = x.tgl_lunas = ''; },
   'harga.daftar'(d) {
     const D = Admin.data;
+    D.vendor.forEach(v => { if (d.anak_dewasa?.[v.id]) v.anak_dewasa = d.anak_dewasa[v.id].join(','); });
     d.baris.forEach(b => {
       let i = D.item.find(x => x.id === b.id); if (!i) D.item.push(i = { id: b.id, jenis: 'TAMBAHAN', urutan: Math.max(0, ...D.item.map(x => x.urutan)) + 1 });
       i.nama = b.nama; i.aktif = i.jenis === 'DASAR' || b.aktif ? 'YA' : '';
