@@ -2,8 +2,8 @@
 // PANEL ADMIN: menu Keuangan
 // Semua angka uang hanya ada di sini, supaya halaman lain aman dibuka di depan pemesan.
 // ============================================
-const SUB_UANG = [['', 'Ringkasan'], ['vendor', 'Tagihan vendor'], ['laporan', 'Laporan']];
-const TAB_UANG = [['bayar', 'Pembayaran tim'], ['harga', 'Harga'], ['vendor', 'Tagihan vendor']];
+const SUB_UANG = [['', 'Ringkasan'], ['pengeluaran', 'Pengeluaran'], ['vendor', 'Tagihan vendor'], ['laporan', 'Laporan']];
+const TAB_UANG = [['bayar', 'Pembayaran tim'], ['harga', 'Harga'], ['vendor', 'Tagihan vendor'], ['pengeluaran', 'Pengeluaran']];
 
 function barisUang(p) {
   const k = Admin.hitung(p), persen = k.total ? Math.min(100, Math.max(0, Math.round(k.masuk / k.total * 100))) : 0;
@@ -14,12 +14,12 @@ function barisUang(p) {
 
 const ISI_UANG = {
   ''() {
-    const resmi = [...Admin.resmi()].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)), k = resmi.map(Admin.hitung), jml = f => k.reduce((a, x) => a + f(x), 0);
+    const resmi = [...Admin.resmi()].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)), k = resmi.map(Admin.hitung), jml = f => k.reduce((a, x) => a + f(x), 0), umum = keluarUmum();
     const lunas = resmi.filter((p, i) => k[i].total > 0 && k[i].sisa <= 0), belum = resmi.filter(p => !lunas.includes(p));
-    return h`${catatanKurang(resmi)}<div class="angka-kisi">${kartuAngka('Keuntungan', rp(jml(x => x.untung)), `Dari ${resmi.length} pesanan`, 'utama')}${kartuAngka('Uang masuk', rp(jml(x => x.masuk)))}${kartuAngka('Piutang tim', rp(jml(x => Math.max(0, x.sisa))), 'Belum dibayar tim')}${kartuAngka('Dibayar ke vendor', rp(jml(x => x.keVendor)))}${kartuAngka('Utang vendor', rp(jml(x => Math.max(0, x.sisaVendor))), 'Belum dibayar ke vendor')}</div>
+    return h`${catatanKurang(resmi)}<div class="angka-kisi">${kartuAngka('Keuntungan', rp(jml(x => x.untung) - jmlKeluar(umum)), `Dari ${resmi.length} pesanan, sudah dikurangi pengeluaran`, 'utama')}${kartuAngka('Uang masuk', rp(jml(x => x.masuk)))}${kartuAngka('Piutang tim', rp(jml(x => Math.max(0, x.sisa))), 'Belum dibayar tim')}${kartuAngka('Dibayar ke vendor', rp(jml(x => x.keVendor)))}${kartuAngka('Utang vendor', rp(jml(x => Math.max(0, x.sisaVendor))), 'Belum dibayar ke vendor')}${kartuAngka('Pengeluaran lain', rp(jmlKeluar(pengeluaran())), 'Ongkir, komisi, dll')}</div>
     <section class="bidang"><h2>Belum lunas</h2>${belum.length ? h`<div class="daftar">${belum.map(barisUang)}</div>` : h`<p class="kosong">Tidak ada tim yang belum lunas.</p>`}</section>
     ${lunas.length ? h`<section class="bidang"><h2>Sudah lunas</h2><div class="daftar">${lunas.map(barisUang)}</div></section>` : ''}
-    <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(resmi)}</div></section>`;
+    <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(resmi, umum)}</div></section>`;
   },
   vendor() {
     return Admin.data.vendor.map(v => {
@@ -43,7 +43,7 @@ function detailKeuangan(id, tab) {
   if (['BARU', 'BATAL'].includes(p.status)) return h`${balik}<div class="judul-hal"><h1>${p.nama_tim}</h1></div><p class="kosong">${p.status === 'BARU' ? 'Pesanan ini belum disetujui, jadi belum ada harganya.' : 'Pesanan ini sudah dibatalkan dan tidak dihitung.'} <a href="#/admin/pesanan/${p.id}">Buka pesanan</a></p>`;
   const k = Admin.hitung(p), kurang = hargaKurang(p);
   return h`${balik}<div class="judul-hal"><div><p class="kode-kecil">${p.kode}</p><h1>${p.nama_tim}</h1></div><div class="alat"><a class="tombol sekunder" href="#/admin/pesanan/${p.id}">${ikon('tas')} Buka pesanan</a><button class="tombol" data-a="nota" data-id="${p.id}">${ikon('nota')} Nota PDF</button></div></div>
-  <div class="uang-ringkas">${[['Total jual', k.total], ['Uang masuk', k.masuk], [k.sisa < 0 ? 'Lebih bayar' : 'Sisa tim', Math.abs(k.sisa), k.sisa !== 0 && 'penting'], ['Untung', k.untung]].map(([a, b, c]) => h`<div class="${c}"><span>${a}</span><b>${rp(b)}</b></div>`)}</div>
+  <div class="uang-ringkas">${[['Total jual', k.total], ['Uang masuk', k.masuk], [k.sisa < 0 ? 'Lebih bayar' : 'Sisa tim', Math.abs(k.sisa), k.sisa !== 0 && 'penting'], [k.keluar ? 'Untung bersih' : 'Untung', k.untung]].map(([a, b, c]) => h`<div class="${c}"><span>${a}</span><b>${rp(b)}</b></div>`)}</div>
   ${kurang.length ? h`<p class="catatan awas">${ikon('awas')}<span>Untung belum akurat. Harga yang belum diisi: ${kurang.join(', ')}. <a href="#/admin/keuangan/${p.id}/harga">Isi harga</a></span></p>` : ''}
   <nav class="tab" aria-label="Bagian keuangan tim">${TAB_UANG.map(t => h`<a href="#/admin/keuangan/${p.id}/${t[0]}" ${t[0] === tab ? mentah('aria-current="page"') : ''}>${t[1]}</a>`)}</nav>
   <div class="isi-tab">${(ISI_TAB_UANG[tab] || ISI_TAB_UANG.bayar)(p, k)}</div>`;

@@ -166,3 +166,13 @@ test('ukuran anak tertentu dihargai dewasa: default vendor, per tim, pesanan lam
   adm('master.simpan', { tabel: 'Vendor', baris: { id: 'vendorxraparel', nama: 'XR' } }); assert.equal(boot().vendor[0].anak_dewasa, '2XL');
   adm('pesanan.ubah', { id: b.id, nama_tim: 'B', pj_nama: 'B', pj_wa: '081234567890', vendor_id: 'vendorlosco' }); assert.equal(boot().pesanan.find(y => y.id === b.id).anak_dewasa, '-');
 });
+test('pengeluaran lain: catat, ubah, hapus, tidak bocor, dan ikut terhapus bersama pesanan', () => {
+  const { g, adm, boot, pesan, setuju } = siap(), a = pesan(), b = pesan(); [a, b].forEach(p => setuju(p.id));
+  const isi = (n, x) => ({ keluar_id: 'keluar0000' + n, pesanan_id: a.id, kategori: 'Ongkir', jumlah: 25000, tanggal: '2026-12-01', metode: 'CASH', catatan: 'JNE', ...x }), kirim = (n, x) => adm('keluar.simpan', isi(n, x));
+  assert.ok(kirim(1).success); assert.ok(kirim(1, { jumlah: 30000 }).success); assert.ok(kirim(2, { pesanan_id: '', kategori: '=Iklan' }).success); assert.ok(kirim(3, { pesanan_id: b.id, kategori: 'Komisi PJ' }).success);
+  assert.deepEqual(boot().keluar.map(x => [x.pesanan_id, x.kategori, x.jumlah]), [[a.id, 'Ongkir', 30000], ['', '=Iklan', 25000], [b.id, 'Komisi PJ', 25000]]);
+  [{ jumlah: 0 }, { jumlah: -5 }, { kategori: ' ' }, { pesanan_id: 'tidakada' }, { keluar_id: '../x' }].forEach(x => assert.ok(!kirim(4, x).success)); assert.equal(boot().keluar.length, 3);
+  assert.ok(!g.api('keluar.simpan', isi(5)).success); assert.ok(!/Ongkir|Komisi|keluar/.test(JSON.stringify([g.api('pj.ambil', { t: a.token_pj }), g.api('sublim.ambil', { t: a.token_sublim })])));
+  assert.ok(adm('keluar.hapus', { keluar_id: 'keluar00001' }).success); assert.equal(boot().keluar[0].batal, 'YA'); assert.ok(!kirim(1).success);
+  adm('pesanan.status', { id: b.id, status: 'BATAL' }); adm('pesanan.hapus', { id: b.id }); assert.deepEqual(boot().keluar.map(x => x.pesanan_id), [a.id, '']);
+});

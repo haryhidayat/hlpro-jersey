@@ -8,9 +8,9 @@ const Admin = {
   pemain(id) { return Admin.data.pemain.filter(x => x.pesanan_id === id).sort((a, b) => a.urutan - b.urutan); },
   chart(id) { return Admin.data.chartDetail.filter(c => c.size_chart_id === id).sort((a, b) => a.urutan - b.urutan); },
   hitung(p) {
-    const jml = (a, f) => a.reduce((n, x) => n + f(x), 0), sah = t => Admin.data[t].filter(b => b.pesanan_id === p.id && b.batal !== 'YA');
-    const pemain = Admin.pemain(p.id), cepat = p.cepat ? nCepat(p) : 0, total = jml(pemain, x => x.harga_jual) + cepat * p.cepat_jual, modal = jml(pemain, x => x.harga_modal) + cepat * p.cepat_modal, masuk = jml(sah('bayarTim'), b => b.jumlah), keVendor = jml(sah('bayarVendor'), b => b.jumlah);
-    return { jumlah: pemain.length, total, modal, masuk, keVendor, sisa: total - masuk, sisaVendor: modal - keVendor, untung: total - modal, lunasN: pemain.filter(x => x.lunas === 'YA').length };
+    const jml = (a, f) => a.reduce((n, x) => n + f(x), 0), sah = t => (Admin.data[t] || []).filter(b => b.pesanan_id === p.id && b.batal !== 'YA');
+    const pemain = Admin.pemain(p.id), cepat = p.cepat ? nCepat(p) : 0, total = jml(pemain, x => x.harga_jual) + cepat * p.cepat_jual, modal = jml(pemain, x => x.harga_modal) + cepat * p.cepat_modal, masuk = jml(sah('bayarTim'), b => b.jumlah), keVendor = jml(sah('bayarVendor'), b => b.jumlah), keluar = jml(sah('keluar'), b => b.jumlah);
+    return { jumlah: pemain.length, total, modal, masuk, keVendor, keluar, sisa: total - masuk, sisaVendor: modal - keVendor, untung: total - modal - keluar, lunasN: pemain.filter(x => x.lunas === 'YA').length };
   },
   resmi() { return Admin.data.pesanan.filter(p => p.status !== 'BARU' && p.status !== 'BATAL'); },
   /** Gabungkan balasan server (data satu pesanan) ke data di layar. */
@@ -66,7 +66,7 @@ Admin.gambar = () => {
   document.title = (MENU.find(m => m[0] === hal)?.[1] || 'Admin') + ' - HLPRO JERSEY';
   if (!$('.admin')) tampilkan($('#app'), h`<div class="admin">${kepala(h`<button class="tombol-kepala" data-a="segarkan" aria-label="Muat ulang data">${ikon('putar')}</button><button class="tombol-kepala" data-a="keluar" aria-label="Keluar">${ikon('keluar')}</button>`)}<nav class="menu" aria-label="Menu admin"></nav><main id="utama"></main></div>`);
   tampilkan($('.menu'), MENU.map(m => h`<a href="#/admin${m[0] ? '/' + m[0] : ''}" ${m[0] === hal ? mentah('aria-current="page"') : ''}>${ikon(m[2])}<span>${m[0] === 'bayar' ? h`<span class="menu-penuh">Pembayaran</span><span class="menu-singkat">Bayar</span>` : m[1]}</span>${m[0] === 'pesanan' && baru ? h`<b class="angka" aria-label="${baru} menunggu persetujuan">${baru}</b>` : ''}</a>`));
-  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${Admin.data.versi < 8 ? h`<p class="catatan awas">${ikon('awas')}<span>Server masih versi lama. Pasang Kode.gs terbaru supaya semua fitur baru bisa dipakai, termasuk desain kiper, harga anak/dewasa, hapus pesanan, warna di daftar pemain, simpan pembayaran sekaligus, dan ukuran anak yang dihargai dewasa.</span></p>` : ''}${isi}`);
+  tampilkan($('#utama'), h`${Admin.data.setelan.sandiAwal ? h`<p class="catatan awas">${ikon('awas')}<span>Anda masih memakai kata sandi awal. <a href="#/admin/pengaturan">Ganti sekarang</a></span></p>` : ''}${Admin.data.versi < 9 ? h`<p class="catatan awas">${ikon('awas')}<span>Server masih versi lama. Pasang Kode.gs terbaru supaya semua fitur baru bisa dipakai, termasuk desain kiper, harga anak/dewasa, hapus pesanan, warna di daftar pemain, simpan pembayaran sekaligus, ukuran anak yang dihargai dewasa, dan catatan pengeluaran.</span></p>` : ''}${isi}`);
   if (hal === 'pesanan' && id) pasangDetail(id, tab || 'pemain');
   if (hal === 'bayar' && id) segarkanBayar();
 };
@@ -103,8 +103,8 @@ function barisPesanan(p) {
     <span class="bp-tgl">${diVendor(p) ? h`<b>${Math.max(0, tglBeda(p.tgl_masuk_vendor, hariIni()))} hari</b><small>di vendor</small>` : lamaVendor(p) !== null ? h`<b>${lamaVendor(p)} hari</b><small>selesai ${tglIndo(p.tgl_selesai_vendor)}</small>` : h`<b>${tglIndo(p.dibuat_pada)}</b><small>tanggal pesan</small>`}</span>
     <span class="bp-uang"><b>${p.status === 'BARU' ? p.pj_nama : n ? n + ' pemain' : 'Belum ada pemain'}</b></span>${ikon('kanan')}</a>`;
 }
-function grafikUntung(daftar) {
-  const per = {}; daftar.forEach(p => { const b = p.dibuat_pada.slice(0, 7); per[b] = (per[b] || 0) + Admin.hitung(p).untung; });
+function grafikUntung(daftar, umum = []) {
+  const per = {}; umum.forEach(x => { const b = x.tanggal.slice(0, 7); per[b] = (per[b] || 0) - x.jumlah; }); daftar.forEach(p => { const b = p.dibuat_pada.slice(0, 7); per[b] = (per[b] || 0) + Admin.hitung(p).untung; });
   const ada = Object.keys(per).sort(), akhir = ada.at(-1) || hariIni().slice(0, 7);
   let [th, bl] = akhir.split('-').map(Number); const bulan = [];
   const awal = ada[0] || akhir, jarak = (th - +awal.slice(0, 4)) * 12 + bl - +awal.slice(5), n = Math.min(12, Math.max(6, jarak + 1));
@@ -182,28 +182,34 @@ function dataLaporan() {
   const f = Admin.lap, q = f.cari.toLowerCase();
   const tim = Admin.resmi().map(p => ({ p, k: Admin.hitung(p) })).filter(({ p, k }) => { const t = p.dibuat_pada.slice(0, 10), lunas = k.total > 0 && k.sisa <= 0; return (!f.dari || t >= f.dari) && (!f.sampai || t <= f.sampai) && (!f.vendor || p.vendor_id === f.vendor) && (!f.lunas || (f.lunas === 'YA') === lunas) && (!q || (p.nama_tim + ' ' + p.kode).toLowerCase().includes(q)); }).sort((a, b) => a.p.dibuat_pada.localeCompare(b.p.dibuat_pada));
   const vendor = Admin.data.vendor.map(v => { const d = tim.filter(x => x.p.vendor_id === v.id), j = g => d.reduce((a, x) => a + g(x.k), 0); return { v, kin: kinerja(d.map(x => x.p)), n: d.length, modal: j(k => k.modal), bayar: j(k => k.keVendor), sisa: j(k => k.sisaVendor) }; }).filter(x => x.n);
-  return { tim, vendor, jml: g => tim.reduce((a, x) => a + g(x.k), 0) };
+  // Pengeluaran tim ikut timnya. Yang umum hanya dihitung kalau laporan tidak disaring per vendor, status, atau nama
+  const umum = f.vendor || f.lunas || q ? [] : keluarUmum().filter(x => (!f.dari || x.tanggal >= f.dari) && (!f.sampai || x.tanggal <= f.sampai)), id = new Set(tim.map(x => x.p.id));
+  const jml = g => tim.reduce((a, x) => a + g(x.k), 0);
+  return { tim, vendor, jml, umum, keluar: pengeluaran().filter(x => id.has(x.pesanan_id)).concat(umum).sort((a, b) => a.tanggal.localeCompare(b.tanggal)), bersih: jml(k => k.untung) - jmlKeluar(umum) };
 }
 function lembarLaporan() {
-  const { tim, vendor, jml } = dataLaporan();
-  return [{ nama: 'Per tim', judul: ['Kode', 'Tanggal pesan', 'Nama tim', 'Vendor', 'Jersey', 'Total jual', 'Total modal', 'Untung', 'Sisa tagihan tim', 'Sisa utang vendor', 'Masuk vendor', 'Selesai vendor', 'Lama (hari)', 'Dipercepat', 'Nilai hasil'],
-    baris: [...tim.map(({ p, k }) => [p.kode, tglIndo(p.dibuat_pada), p.nama_tim, Admin.nama('vendor', p.vendor_id), k.jumlah, k.total, k.modal, k.untung, k.sisa, k.sisaVendor, tglIndo(p.tgl_masuk_vendor), tglIndo(p.tgl_selesai_vendor), lamaVendor(p) ?? '', p.cepat ? 'Ya' : '', +p.nilai_vendor || '']), ...(tim.length ? [['TOTAL', '', '', '', jml(k => k.jumlah), jml(k => k.total), jml(k => k.modal), jml(k => k.untung), jml(k => k.sisa), jml(k => k.sisaVendor), '', '', '', '', '']] : [])] },
-  { nama: 'Per vendor', judul: ['Vendor', 'Pesanan', 'Total tagihan', 'Sudah dibayar', 'Sisa', 'Pesanan selesai', 'Rata-rata hari', 'Tercepat (hari)', 'Terlama (hari)', 'Rata-rata dipercepat (hari)', 'Nilai hasil'], baris: vendor.map(x => [x.v.nama, x.n, x.modal, x.bayar, x.sisa, x.kin.beres, ...(x.kin.n ? [+x.kin.rata.toFixed(1), x.kin.cepat, x.kin.lama] : ['', '', '']), x.kin.nCepat ? +x.kin.rataCepat.toFixed(1) : '', x.kin.nNilai ? +x.kin.nilai.toFixed(1) : '']) }];
+  const { tim, vendor, jml, umum, keluar, bersih } = dataLaporan();
+  return [{ nama: 'Per tim', judul: ['Kode', 'Tanggal pesan', 'Nama tim', 'Vendor', 'Jersey', 'Total jual', 'Total modal', 'Pengeluaran', 'Untung', 'Sisa tagihan tim', 'Sisa utang vendor', 'Masuk vendor', 'Selesai vendor', 'Lama (hari)', 'Dipercepat', 'Nilai hasil'],
+    baris: [...tim.map(({ p, k }) => [p.kode, tglIndo(p.dibuat_pada), p.nama_tim, Admin.nama('vendor', p.vendor_id), k.jumlah, k.total, k.modal, k.keluar, k.untung, k.sisa, k.sisaVendor, tglIndo(p.tgl_masuk_vendor), tglIndo(p.tgl_selesai_vendor), lamaVendor(p) ?? '', p.cepat ? 'Ya' : '', +p.nilai_vendor || '']), ...(tim.length ? [['TOTAL', '', '', '', jml(k => k.jumlah), jml(k => k.total), jml(k => k.modal), jml(k => k.keluar), jml(k => k.untung), jml(k => k.sisa), jml(k => k.sisaVendor), '', '', '', '', '']] : [])] },
+  { nama: 'Per vendor', judul: ['Vendor', 'Pesanan', 'Total tagihan', 'Sudah dibayar', 'Sisa', 'Pesanan selesai', 'Rata-rata hari', 'Tercepat (hari)', 'Terlama (hari)', 'Rata-rata dipercepat (hari)', 'Nilai hasil'], baris: vendor.map(x => [x.v.nama, x.n, x.modal, x.bayar, x.sisa, x.kin.beres, ...(x.kin.n ? [+x.kin.rata.toFixed(1), x.kin.cepat, x.kin.lama] : ['', '', '']), x.kin.nCepat ? +x.kin.rataCepat.toFixed(1) : '', x.kin.nNilai ? +x.kin.nilai.toFixed(1) : '']) },
+  ...(keluar.length ? [{ nama: 'Pengeluaran', judul: ['Tanggal', 'Jenis', 'Untuk', 'Cara bayar', 'Catatan', 'Jumlah'], baris: [...keluar.map(x => [tglIndo(x.tanggal), x.kategori, timKeluar(x), x.metode === 'CASH' ? 'Cash' : 'Transfer', x.catatan, x.jumlah]), ['TOTAL', '', '', '', '', jmlKeluar(keluar)]] }] : []),
+  { nama: 'Rangkuman', judul: ['Keterangan', 'Jumlah'], baris: [['Total jual', jml(k => k.total)], ['Total modal vendor', jml(k => k.modal)], ['Pengeluaran untuk tim', jml(k => k.keluar)], ['Pengeluaran umum', jmlKeluar(umum)], ['Keuntungan bersih', bersih]] }];
 }
 function isiLaporan() {
-  const { tim, vendor, jml } = dataLaporan();
-  if (!tim.length) return h`<p class="kosong">Tidak ada pesanan pada saringan ini.</p>`;
-  return h`${catatanKurang(tim.map(x => x.p))}<div class="angka-kisi tiga">${kartuAngka('Keuntungan', rp(jml(k => k.untung)), tim.length + ' pesanan', 'utama')}${kartuAngka('Total jual', rp(jml(k => k.total)))}${kartuAngka('Total modal', rp(jml(k => k.modal)))}</div>
-  <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(tim.map(x => x.p))}</div></section>
+  const { tim, vendor, jml, umum, keluar, bersih } = dataLaporan();
+  if (!tim.length && !keluar.length) return h`<p class="kosong">Tidak ada pesanan pada saringan ini.</p>`;
+  return h`${catatanKurang(tim.map(x => x.p))}<div class="angka-kisi empat">${kartuAngka('Keuntungan bersih', rp(bersih), tim.length + ' pesanan', 'utama')}${kartuAngka('Total jual', rp(jml(k => k.total)))}${kartuAngka('Total modal', rp(jml(k => k.modal)))}${kartuAngka('Pengeluaran lain', rp(jmlKeluar(keluar)), umum.length ? 'Umum ' + rp(jmlKeluar(umum)) : '')}</div>
+  <section class="bidang"><h2>Keuntungan per bulan</h2><div class="kartu">${grafikUntung(tim.map(x => x.p), umum)}</div></section>${tim.length ? h`
   <section class="bidang"><h2>Perbandingan vendor</h2>${bandingVendor(tim.map(x => x.p))}</section>
-  <section class="bidang"><h2>Per tim</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th>Vendor</th><th class="n">Jersey</th><th class="n">Total jual</th><th class="n">Total modal</th><th class="n">Untung</th><th class="n">Sisa tim</th><th class="n">Sisa vendor</th></tr></thead>
-    <tbody>${tim.map(({ p, k }) => h`<tr><td><a href="#/admin/keuangan/${p.id}"><b>${p.nama_tim}</b></a><small>${tglIndo(p.dibuat_pada)}</small></td><td>${Admin.nama('vendor', p.vendor_id)}</td><td class="n">${k.jumlah}</td><td class="n">${rp(k.total)}</td><td class="n">${rp(k.modal)}</td><td class="n"><b>${rp(k.untung)}</b></td><td class="n">${rp(k.sisa)}</td><td class="n">${rp(k.sisaVendor)}</td></tr>`)}</tbody>
-    <tfoot><tr><th colspan="2">Total</th><td class="n">${jml(k => k.jumlah)}</td><td class="n">${rp(jml(k => k.total))}</td><td class="n">${rp(jml(k => k.modal))}</td><td class="n">${rp(jml(k => k.untung))}</td><td class="n">${rp(jml(k => k.sisa))}</td><td class="n">${rp(jml(k => k.sisaVendor))}</td></tr></tfoot></table></div></section>
-  <section class="bidang"><h2>Per vendor</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Vendor</th><th class="n">Pesanan</th><th class="n">Total tagihan</th><th class="n">Sudah dibayar</th><th class="n">Sisa</th></tr></thead><tbody>${vendor.map(x => h`<tr><td><b>${x.v.nama}</b></td><td class="n">${x.n}</td><td class="n">${rp(x.modal)}</td><td class="n">${rp(x.bayar)}</td><td class="n"><b>${rp(x.sisa)}</b></td></tr>`)}</tbody></table></div></section>`;
+  <section class="bidang"><h2>Per tim</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Tim</th><th>Vendor</th><th class="n">Jersey</th><th class="n">Total jual</th><th class="n">Total modal</th><th class="n">Pengeluaran</th><th class="n">Untung</th><th class="n">Sisa tim</th><th class="n">Sisa vendor</th></tr></thead>
+    <tbody>${tim.map(({ p, k }) => h`<tr><td><a href="#/admin/keuangan/${p.id}"><b>${p.nama_tim}</b></a><small>${tglIndo(p.dibuat_pada)}</small></td><td>${Admin.nama('vendor', p.vendor_id)}</td><td class="n">${k.jumlah}</td><td class="n">${rp(k.total)}</td><td class="n">${rp(k.modal)}</td><td class="n">${rp(k.keluar)}</td><td class="n"><b>${rp(k.untung)}</b></td><td class="n">${rp(k.sisa)}</td><td class="n">${rp(k.sisaVendor)}</td></tr>`)}</tbody>
+    <tfoot><tr><th colspan="2">Total</th><td class="n">${jml(k => k.jumlah)}</td><td class="n">${rp(jml(k => k.total))}</td><td class="n">${rp(jml(k => k.modal))}</td><td class="n">${rp(jml(k => k.keluar))}</td><td class="n">${rp(jml(k => k.untung))}</td><td class="n">${rp(jml(k => k.sisa))}</td><td class="n">${rp(jml(k => k.sisaVendor))}</td></tr></tfoot></table></div></section>
+  <section class="bidang"><h2>Per vendor</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Vendor</th><th class="n">Pesanan</th><th class="n">Total tagihan</th><th class="n">Sudah dibayar</th><th class="n">Sisa</th></tr></thead><tbody>${vendor.map(x => h`<tr><td><b>${x.v.nama}</b></td><td class="n">${x.n}</td><td class="n">${rp(x.modal)}</td><td class="n">${rp(x.bayar)}</td><td class="n"><b>${rp(x.sisa)}</b></td></tr>`)}</tbody></table></div></section>` : ''}
+  ${keluar.length ? h`<section class="bidang"><h2>Pengeluaran lain</h2><div class="gulir kartu rapat"><table class="tabel"><thead><tr><th>Jenis</th><th>Untuk</th><th>Catatan</th><th class="n">Jumlah</th></tr></thead><tbody>${keluar.map(x => h`<tr><td><b>${x.kategori}</b><small>${tglIndo(x.tanggal)}</small></td><td>${timKeluar(x)}</td><td>${x.catatan}</td><td class="n">${rp(x.jumlah)}</td></tr>`)}</tbody><tfoot><tr><th colspan="3">Total</th><td class="n">${rp(jmlKeluar(keluar))}</td></tr></tfoot></table></div></section>` : ''}`;
 }
 UBAH.lap = el => { Admin.lap[el.name] = el.value; tampilkan($('#isiLaporan'), isiLaporan()); };
-const adaLaporan = () => { const l = lembarLaporan(); if (!l[0].baris.length) throw new Error('Tidak ada data untuk diunduh.'); return l; };
-AKSI.lapSalin = b => proses(b, async () => { const l = adaLaporan(); await salinTabel([l[0].judul, ...l[0].baris, [], l[1].judul, ...l[1].baris], 'Laporan tersalin.'); });
+const adaLaporan = () => { const l = lembarLaporan(); if (!l[0].baris.length && !l.some(x => x.nama === 'Pengeluaran')) throw new Error('Tidak ada data untuk diunduh.'); return l; };
+AKSI.lapSalin = b => proses(b, async () => { const l = adaLaporan(); await salinTabel(l.flatMap((x, i) => [...(i ? [[]] : []), x.judul, ...x.baris]), 'Laporan tersalin.'); });
 AKSI.lapExcel = b => proses(b, async () => unduhBlob(buatXlsx(adaLaporan()), `Laporan HLPRO ${hariIni()}.xlsx`));
 AKSI.lapPdf = b => proses(b, async () => { const l = adaLaporan(), f = Admin.lap; await laporanPdf([(f.dari || f.sampai) ? `${f.dari ? tglIndo(f.dari) : 'Awal'} - ${f.sampai ? tglIndo(f.sampai) : 'sekarang'}` : 'Semua tanggal', f.vendor && Admin.nama('vendor', f.vendor), f.lunas && (f.lunas === 'YA' ? 'Lunas' : 'Belum lunas'), f.cari && 'Pencarian: ' + f.cari].filter(Boolean).join('  |  '), l); });
 

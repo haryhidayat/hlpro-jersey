@@ -360,3 +360,8 @@ body:has(.palang-bayar:not([hidden])) #toast { bottom: 96px; }
 /* Panah di tepi kanan, supaya bagian tengah judul tetap untuk memilih kolom */
 .grid thead th:has(.urut) { padding-right: 36px; } .grid .urut { position: absolute; right: 4px; top: 50%; margin: -13px 0 0; }
 @media (pointer: coarse) { .grid thead th:has(.urut) { padding-right: 42px; } .grid .urut { margin-top: -17px; } }
+
+/* ---------- pengeluaran lain ---------- */
+.form-keluar .pilihan label { margin-bottom: 6px; } .form-keluar:not(:has([value=LAIN]:checked)) .jenis-lain { display: none; }
+.riwayat.keluar li { gap: 2px; } .riwayat.keluar li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .riwayat.keluar .n { white-space: nowrap; margin: 0 6px; font-variant-numeric: tabular-nums; } .riwayat.keluar + .tagihan { margin-top: 18px; }
+@media (max-width: 959px) { .dua-bidang:has(.form-keluar) { display: flex; flex-direction: column; } .dua-bidang:has(.form-keluar) > :last-child { order: -1; } }
